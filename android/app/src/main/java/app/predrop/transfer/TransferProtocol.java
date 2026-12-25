@@ -219,11 +219,16 @@ public final class TransferProtocol {
         }
 
         if (!accepted) {
-            requestStore.reject(request.requestId, System.currentTimeMillis());
+            safeReject(requestStore, request.requestId);
             sendDecision(session, false);
-            throw new IOException("Receiver rejected the transfer.");
+            throw new IOException("Receiver rejected or timed out the transfer request.");
         }
-        requestStore.accept(request.requestId, System.currentTimeMillis());
+        try {
+            requestStore.accept(request.requestId, System.currentTimeMillis());
+        } catch (IllegalStateException expired) {
+            sendDecision(session, false);
+            throw new IOException("The receiver approval expired.", expired);
+        }
         sendDecision(session, true);
 
         File temporary = SafeDestination.temporarySibling(finalFile, transferId);
@@ -426,6 +431,11 @@ public final class TransferProtocol {
         } finally {
             if (!finalized && temp.exists()) temp.delete();
         }
+    }
+
+    private static void safeReject(IncomingTransferRequests store, String requestId) {
+        try { store.reject(requestId, System.currentTimeMillis()); }
+        catch (IllegalStateException ignored) { }
     }
 
     private static void sendDecision(AuthenticatedTlsSession session, boolean accepted) throws Exception {
