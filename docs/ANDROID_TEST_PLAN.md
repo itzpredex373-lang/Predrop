@@ -29,6 +29,8 @@ This plan is a release gate, not a statement that tests have already passed. Rec
 - [ ] Confirm Auto Accept is per trusted device and is disabled after trust removal.
 - [ ] Confirm size, free-space/quota, filename, rate-limit, and integrity checks still apply to Auto Accept.
 - [ ] Test Accept, Reject, timeout, notification actions, app backgrounding, and stale notifications after process restart.
+- [ ] Revoke notification permission while receiving is active; confirm approval notification failure does not crash the service and requests fail closed on timeout.
+- [ ] Test Android foreground-service restrictions and long-running transfer behavior on Android 14 and 15+.
 
 ## Transfers and storage
 - [ ] Send one small file and multiple files in both directions.
