@@ -149,23 +149,7 @@ public final class TrustedPeerServer implements AutoCloseable {
     }
 
     private static List<InetAddress> localAddresses() throws Exception {
-        List<InetAddress> result = new ArrayList<>();
-        Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-        if (interfaces == null) return result;
-        while (interfaces.hasMoreElements()) {
-            NetworkInterface network = interfaces.nextElement();
-            try {
-                if (!network.isUp() || network.isLoopback() || network.isVirtual()) continue;
-                Enumeration<InetAddress> addresses = network.getInetAddresses();
-                while (addresses.hasMoreElements()) {
-                    InetAddress address = addresses.nextElement();
-                    if (address.isAnyLocalAddress() || address.isLoopbackAddress()
-                            || address.isMulticastAddress()) continue;
-                    if (!result.contains(address)) result.add(address);
-                }
-            } catch (Exception ignored) { }
-        }
-        return result;
+        return LocalNetworkAddresses.getLocalAddresses();
     }
 
     @Override public synchronized void close() {
