@@ -39,7 +39,8 @@ public final class PairingActivity extends Activity {
     private TextView codeLabel;
     private TextView localAddressLabel;
     private ImageView qrImage;
-    private EditText peerIp;
+    private PairingAdvertiser pairingAdvertiser;
+    private PairingDeviceDiscovery pairingDiscovery;
     private EditText confirmationInput;
     private Button createButton;
     private Button scanButton;
@@ -113,13 +114,6 @@ public final class PairingActivity extends Activity {
         codeLabel.setTextSize(22);
         codeLabel.setGravity(Gravity.CENTER);
         root.addView(codeLabel);
-
-        peerIp = new EditText(this);
-        peerIp.setSingleLine(true);
-        peerIp.setHint("Partner IP address (for Connect)");
-        peerIp.setTextColor(Color.WHITE);
-        peerIp.setHintTextColor(Color.GRAY);
-        root.addView(peerIp);
 
         waitButton = button("Wait for partner connection", () -> waitForPartner());
         root.addView(waitButton);
@@ -219,9 +213,10 @@ public final class PairingActivity extends Activity {
                 confirmationCode = peerTicket.confirmationCode();
                 codeLabel.setText("Confirmation code: " + confirmationCode);
                 qrImage.setImageBitmap(null);
-                status.setText("Pairing with " + peerTicket.displayName + " (" + peerTicket.deviceId
-                        + "). Enter its local IP and connect. Both devices must show the same code.");
+                status.setText("Pairing with @" + peerTicket.displayName
+                        + ". Finding this username nearby… Both devices must show the same code.");
                 connectButton.setEnabled(true);
+                findPartnerByUsername();
                 createButton.setEnabled(false);
             }
         } catch (Exception e) {
@@ -233,7 +228,10 @@ public final class PairingActivity extends Activity {
     private void waitForPartner() {
         if (!serverRole || peerTicket == null) return;
         waitButton.setEnabled(false);
-        status.setText("Waiting for the first device to connect on port " + PAIRING_PORT + "…");
+        status.setText("Your pairing username is visible nearby. Waiting for the other device…");
+        pairingAdvertiser = new PairingAdvertiser(this);
+        pairingAdvertiser.start(this, PAIRING_PORT,
+                message -> runOnUiThread(() -> status.setText(message)));
         worker.execute(() -> {
             try {
                 InetAddress address = firstLocalAddress();
@@ -251,20 +249,38 @@ public final class PairingActivity extends Activity {
 
     private void connectToPartner() {
         if (serverRole || peerTicket == null) return;
-        String host = peerIp.getText().toString().trim();
-        if (host.isEmpty()) { showError("Enter the partner's local IP address."); return; }
+        findPartnerByUsername();
+    }
+
+    private void findPartnerByUsername() {
+        if (serverRole || peerTicket == null) return;
         connectButton.setEnabled(false);
-        status.setText("Connecting securely to partner…");
-        worker.execute(() -> {
-            try {
-                AuthenticatedTlsSession established = PairingTls.connect(
-                        this, localId, host, PAIRING_PORT, peerTicket, new HandshakeReplayGuard());
-                runOnUiThread(() -> onAuthenticated(established));
-            } catch (Exception e) {
-                runOnUiThread(() -> {
-                    connectButton.setEnabled(true);
-                    showError("Pairing connection failed: " + e.getMessage());
+        status.setText("Finding @" + peerTicket.displayName + " nearby…");
+        if (pairingDiscovery != null) pairingDiscovery.stop();
+        pairingDiscovery = new PairingDeviceDiscovery(this);
+        pairingDiscovery.find(peerTicket.deviceId, new PairingDeviceDiscovery.Callback() {
+            @Override public void onFound(String displayName, String host, int port) {
+                if (isFinishing() || peerTicket == null) return;
+                status.setText("Found @" + displayName + ". Connecting securely…");
+                worker.execute(() -> {
+                    try {
+                        AuthenticatedTlsSession established = PairingTls.connect(
+                                PairingActivity.this, localId, host, port, peerTicket,
+                                new HandshakeReplayGuard());
+                        runOnUiThread(() -> onAuthenticated(established));
+                    } catch (Exception e) {
+                        runOnUiThread(() -> {
+                            connectButton.setEnabled(true);
+                            showError("Could not connect to @" + displayName
+                                    + ". Keep both devices awake on the same Wi-Fi/hotspot and tap Find again.");
+                        });
+                    }
                 });
+            }
+            @Override public void onFailure(String message) {
+                if (isFinishing()) return;
+                connectButton.setEnabled(true);
+                status.setText(message);
             }
         });
     }
@@ -340,10 +356,9 @@ public final class PairingActivity extends Activity {
     }
 
     private void showLocalAddresses() {
-        try {
-            localAddressLabel.setText("This device IP: " + firstLocalAddress().getHostAddress()
-                    + ":" + PAIRING_PORT);
-        } catch (Exception ignored) { }
+        localAddressLabel.setText("Your Predrop username: @"
+                + new DeviceProfileStore(this).getDisplayName()
+                + "\nKeep this screen open while the other device finds you.");
     }
 
     private InetAddress firstLocalAddress() throws Exception {
@@ -362,6 +377,8 @@ public final class PairingActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (pairingAdvertiser != null) pairingAdvertiser.stop();
+        if (pairingDiscovery != null) pairingDiscovery.stop();
         if (session != null) session.close();
         if (localTicket != null) localTicket.destroy();
         if (peerTicket != null) peerTicket.destroy();
