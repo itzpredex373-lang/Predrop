@@ -187,7 +187,13 @@ public final class TransferForegroundService extends Service {
         String sendKey = peerId + "\n" + source.toString();
         String existingJob = activeSendJobs.putIfAbsent(sendKey, jobId);
         if (existingJob != null) return existingJob;
-        ensureForegroundForTransfer();
+        try {
+            ensureForegroundForTransfer();
+        } catch (RuntimeException startFailure) {
+            activeSendJobs.remove(sendKey, jobId);
+            notifyError("Could not start the transfer service: " + startFailure.getMessage());
+            return null;
+        }
         TransferControl control = new TransferControl();
         TransferProgress tracker = new TransferProgress();
         activeControls.put(jobId, control);
