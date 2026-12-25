@@ -13,7 +13,6 @@ import org.json.JSONObject;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -39,7 +38,6 @@ public final class TrustedDeviceStore {
     private static final int MIN_SECRET_BYTES = 32;
 
     private final SharedPreferences preferences;
-    private final SecureRandom secureRandom = new SecureRandom();
 
     public static final class TrustedDevice {
         public final String deviceId;
@@ -228,16 +226,19 @@ public final class TrustedDeviceStore {
     }
 
     private void writeRecords(JSONObject records) throws GeneralSecurityException {
-        byte[] iv = new byte[GCM_IV_BYTES];
+        byte[] iv = null;
         byte[] plaintext = null;
         byte[] ciphertext = null;
         byte[] packed = null;
         try {
-            secureRandom.nextBytes(iv);
             plaintext = records.toString().getBytes(StandardCharsets.UTF_8);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(),
-                    new GCMParameterSpec(GCM_TAG_BITS, iv));
+            // Let Android Keystore generate the IV when randomized encryption is required.
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
+            iv = cipher.getIV();
+            if (iv == null || iv.length != GCM_IV_BYTES) {
+                throw new GeneralSecurityException("Android Keystore returned an invalid AES-GCM IV.");
+            }
             ciphertext = cipher.doFinal(plaintext);
 
             packed = new byte[iv.length + ciphertext.length];
@@ -249,7 +250,7 @@ public final class TrustedDeviceStore {
                     .commit();
             if (!saved) throw new GeneralSecurityException("Could not persist trusted-device data.");
         } finally {
-            java.util.Arrays.fill(iv, (byte) 0);
+            if (iv != null) java.util.Arrays.fill(iv, (byte) 0);
             if (plaintext != null) java.util.Arrays.fill(plaintext, (byte) 0);
             if (ciphertext != null) java.util.Arrays.fill(ciphertext, (byte) 0);
             if (packed != null) java.util.Arrays.fill(packed, (byte) 0);
