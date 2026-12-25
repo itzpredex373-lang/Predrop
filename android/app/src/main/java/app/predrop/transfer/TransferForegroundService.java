@@ -55,7 +55,10 @@ public final class TransferForegroundService extends Service {
 
     private final IBinder binder = new LocalBinder();
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService transferWorkers = Executors.newFixedThreadPool(3);
+    private final ExecutorService transferWorkers = new java.util.concurrent.ThreadPoolExecutor(
+            3, 3, 0L, TimeUnit.MILLISECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(16),
+            new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
     private final IncomingTransferRequests requests = new IncomingTransferRequests();
     private final Map<String, PendingApproval> pendingApprovals = new ConcurrentHashMap<>();
     private final Map<String, TransferControl> activeControls = new ConcurrentHashMap<>();
