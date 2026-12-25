@@ -50,8 +50,7 @@ public final class TransferCleanup {
         if (files == null) return;
         for (File file : files) {
             String name = file.getName();
-            if (!file.isFile() || !name.startsWith(".") || !name.contains(".predrop-")
-                    || !name.endsWith(".part")) continue;
+            if (!file.isFile() || !name.matches("\\..+\\.predrop-[A-Za-z0-9-]{1,64}\\.part")) continue;
             long modified = file.lastModified();
             if (modified > 0 && now - modified > PARTIAL_TTL_MS) file.delete();
         }
