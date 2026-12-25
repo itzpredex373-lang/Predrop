@@ -16,7 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import app.predrop.security.TrustedDeviceStore;\nimport app.predrop.network.DeviceDiscovery;
+import app.predrop.security.TrustedDeviceStore;\nimport app.predrop.network.DeviceDiscovery;\nimport app.predrop.transfer.PendingFileQueue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
     private static final int PICK_FILES = 101;
     private final List<Uri> queuedUris = new ArrayList<>();
     private LinearLayout content;
-    private TrustedDeviceStore trustedStore;
+    private TrustedDeviceStore trustedStore;\n    private PendingFileQueue pendingQueue;
     private String currentPage = "Home";\n    private DeviceDiscovery discovery;\n    private List<DeviceDiscovery.Peer> discoveredPeers = new ArrayList<>();\n    private String discoveryStatus = "Discovery has not started.";
 
     @Override public void onCreate(Bundle state) {
@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     }
 
     private void addUri(Uri uri) {
-        if (uri != null && !queuedUris.contains(uri)) queuedUris.add(uri);
+        if (uri != null && !queuedUris.contains(uri)) {\n            queuedUris.add(uri);\n            if (pendingQueue != null) pendingQueue.add(uri);\n        }
     }
 
     private int dp(float value) { return (int) (value * getResources().getDisplayMetrics().density + 0.5f); }
@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.addView(label(displayName(uri), 13, WHITE, false), new LinearLayout.LayoutParams(0, -2, 1));
-            Button remove = action("Remove", false, () -> { queuedUris.remove(uri); render(); });
+            Button remove = action("Remove", false, () -> { queuedUris.remove(uri); pendingQueue.remove(uri); render(); });
             row.addView(remove);
             content.addView(row, params(-2));
         }
