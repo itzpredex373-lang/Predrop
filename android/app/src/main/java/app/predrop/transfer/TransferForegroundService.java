@@ -58,6 +58,7 @@ public final class TransferForegroundService extends Service {
     private final IncomingTransferRequests requests = new IncomingTransferRequests();
     private final Map<String, PendingApproval> pendingApprovals = new ConcurrentHashMap<>();
     private final Map<String, TransferControl> activeControls = new ConcurrentHashMap<>();
+    private final Map<String, String> activePeerIds = new ConcurrentHashMap<>();
     private TrustedDeviceStore trustedStore;
     private TrustedPeerServer server;
     private DeviceAdvertiser advertiser;
@@ -136,6 +137,7 @@ public final class TransferForegroundService extends Service {
         String jobId = UUID.randomUUID().toString();
         TransferControl control = new TransferControl();
         activeControls.put(jobId, control);
+        activePeerIds.put(jobId, peerId);
         transferWorkers.execute(() -> {
             try (app.predrop.network.AuthenticatedTlsSession session =
                          new TrustedPeerClient(this, trustedStore).connect(host, port, peerId)) {
@@ -146,6 +148,7 @@ public final class TransferForegroundService extends Service {
                 notifyError("Send failed: " + e.getMessage());
             } finally {
                 activeControls.remove(jobId);
+                activePeerIds.remove(jobId);
             }
         });
         return jobId;
@@ -170,7 +173,7 @@ public final class TransferForegroundService extends Service {
             try {
                 trustedStore.removeTrustedDevice(peerId);
                 if (server != null) server.closeSessionsForPeer(peerId);
-                for (TransferControl active : activeControls.values()) active.cancel();
+                cancelTransfersForPeer(peerId);
                 boolean confirmed = remoteConfirmed;
                 ServiceListener callback = listener;
                 if (callback != null) main.post(() -> callback.onTrustRemoved(peerId, confirmed));
@@ -200,6 +203,7 @@ public final class TransferForegroundService extends Service {
         String jobId = UUID.randomUUID().toString();
         TransferControl control = new TransferControl();
         activeControls.put(jobId, control);
+        activePeerIds.put(jobId, peer.deviceId);
         try (app.predrop.network.AuthenticatedTlsSession active = session) {
             File downloads = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
             if (downloads == null) downloads = new File(getFilesDir(), "received");
@@ -214,12 +218,22 @@ public final class TransferForegroundService extends Service {
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
         } catch (TransferProtocol.RemoteRevocationException e) {
             if (server != null) server.closeSessionsForPeer(peer.deviceId);
-            for (TransferControl active : activeControls.values()) active.cancel();
+            cancelTransfersForPeer(peer.deviceId);
             updateNotification("A trusted device revoked this connection");
         } catch (Exception e) {
             notifyError("Receive failed: " + e.getMessage());
         } finally {
             activeControls.remove(jobId);
+            activePeerIds.remove(jobId);
+        }
+    }
+
+    private void cancelTransfersForPeer(String peerId) {
+        for (Map.Entry<String, String> entry : activePeerIds.entrySet()) {
+            if (peerId.equals(entry.getValue())) {
+                TransferControl control = activeControls.get(entry.getKey());
+                if (control != null) control.cancel();
+            }
         }
     }
 
