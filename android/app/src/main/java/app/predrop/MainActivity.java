@@ -924,8 +924,12 @@ public class MainActivity extends Activity {
         }
         if (requestCode == PICK_RECEIVE_FOLDER && resultCode == RESULT_OK && data != null && data.getData() != null) {
             try {
-                int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                getContentResolver().takePersistableUriPermission(data.getData(), flags);
+                int availableFlags = data.getFlags();
+                if ((availableFlags & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION)) == 0) {
+                    throw new SecurityException("The selected folder did not grant persistent access.");
+                }
+                getContentResolver().takePersistableUriPermission(data.getData(),
+                        availableFlags & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
                 new ReceiveLocationStore(this).setTreeUri(data.getData());
                 Toast.makeText(this, "Receive folder saved.", Toast.LENGTH_LONG).show();
                 render();
@@ -960,7 +964,7 @@ public class MainActivity extends Activity {
         int flags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
         if (flags == 0) return false;
         try {
-            getContentResolver().takePersistableUriPermission(uri, flags);
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             return true;
         } catch (SecurityException e) {
             android.util.Log.w("Predrop", "Could not persist selected file permission.", e);
