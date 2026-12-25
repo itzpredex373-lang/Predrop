@@ -36,7 +36,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.UUID;
 
-/** Main Predrop Android UI. Transfer actions remain disabled until the secure transport is ready. */
+/** Main Predrop Android UI for pairing, discovery, file selection, and local transfers. */
 public class MainActivity extends Activity {
     private static final int NAVY = Color.rgb(11, 18, 32);
     private static final int PANEL = Color.rgb(20, 32, 50);
