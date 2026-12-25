@@ -145,7 +145,8 @@ public final class TransferForegroundService extends Service {
         activeControls.put(jobId, control);
         activePeerIds.put(jobId, peerId);
         progressTrackers.put(jobId, tracker);
-        transferWorkers.execute(() -> {
+        try {
+            transferWorkers.execute(() -> {
             try (app.predrop.network.AuthenticatedTlsSession session =
                          new TrustedPeerClient(this, trustedStore).connect(host, port, peerId)) {
                 control.setCancelAction(session::close);
@@ -162,7 +163,13 @@ public final class TransferForegroundService extends Service {
                 activePeerIds.remove(jobId);
                 progressTrackers.remove(jobId);
             }
-        });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            activeControls.remove(jobId);
+            activePeerIds.remove(jobId);
+            progressTrackers.remove(jobId);
+            notifyError("Predrop is busy. Wait for an active transfer to finish.");
+        }
         return jobId;
     }
 
@@ -196,7 +203,8 @@ public final class TransferForegroundService extends Service {
     }
 
     public void removeTrustedDevice(String peerId, String host, int port) {
-        transferWorkers.execute(() -> {
+        try {
+            transferWorkers.execute(() -> {
             boolean remoteConfirmed = false;
             if (host != null && !host.trim().isEmpty()) {
                 try (app.predrop.network.AuthenticatedTlsSession session =
@@ -217,7 +225,10 @@ public final class TransferForegroundService extends Service {
             } catch (Exception e) {
                 notifyError("Could not remove trusted device: " + e.getMessage());
             }
-        });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            notifyError("Predrop is busy. Try removing trust again shortly.");
+        }
     }
 
     public void pauseTransfer(String jobId) {
