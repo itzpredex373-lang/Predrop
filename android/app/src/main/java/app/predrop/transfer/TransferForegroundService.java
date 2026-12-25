@@ -454,6 +454,7 @@ public final class TransferForegroundService extends Service {
 
     @Override public void onDestroy() {
         stopListening();
+        for (TransferControl control : activeControls.values()) control.cancel();
         transferWorkers.shutdownNow();
         synchronized (this) {
             if (transferWakeLock != null) {
