@@ -61,7 +61,16 @@ public final class TrustedDeviceStore {
     /** Save a peer only after the user has approved the pairing and trust action. */
     public synchronized void saveTrustedDevice(
             String deviceId, String displayName, byte[] peerSecret) throws GeneralSecurityException {
+        saveTrustedDevice(deviceId, displayName, peerSecret, null);
+    }
+
+    public synchronized void saveTrustedDevice(
+            String deviceId, String displayName, byte[] peerSecret, byte[] certificatePin)
+            throws GeneralSecurityException {
         validateDeviceId(deviceId);
+        if (certificatePin != null && certificatePin.length != 32) {
+            throw new GeneralSecurityException("TLS certificate pin must be 32 bytes.");
+        }
         if (peerSecret == null || peerSecret.length < MIN_SECRET_BYTES) {
             throw new GeneralSecurityException("A 256-bit or stronger pairing secret is required.");
         }
@@ -72,6 +81,9 @@ public final class TrustedDeviceStore {
             record.put("name", safeDisplayName(displayName));
             record.put("secret", Base64.encodeToString(peerSecret, Base64.NO_WRAP));
             record.put("autoAccept", false); // Never enable automatically on pairing.
+            if (certificatePin != null) {
+                record.put("certificatePin", Base64.encodeToString(certificatePin, Base64.NO_WRAP));
+            }
             records.put(deviceId, record);
             writeRecords(records);
         } catch (JSONException e) {
@@ -113,6 +125,20 @@ public final class TrustedDeviceStore {
             return record != null && record.optBoolean("autoAccept", false);
         } catch (GeneralSecurityException | JSONException e) {
             return false;
+        }
+    }
+
+    /** Return a copy of the paired TLS certificate fingerprint, or null for legacy records. */
+    public synchronized byte[] getCertificatePin(String deviceId) throws GeneralSecurityException {
+        validateDeviceId(deviceId);
+        try {
+            JSONObject record = readRecords().optJSONObject(deviceId);
+            if (record == null || !record.has("certificatePin")) return null;
+            byte[] pin = Base64.decode(record.getString("certificatePin"), Base64.NO_WRAP);
+            if (pin.length != 32) throw new GeneralSecurityException("Stored TLS certificate pin is invalid.");
+            return pin;
+        } catch (JSONException | IllegalArgumentException e) {
+            throw new GeneralSecurityException("Could not read trusted TLS certificate pin.", e);
         }
     }
 
