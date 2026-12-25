@@ -141,6 +141,12 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
     public String getLocalDeviceId() { return localDeviceId; }
     public String getPeerDeviceId() { return peerDeviceId; }
 
+    public void setReadTimeout(int timeoutMillis) throws IOException {
+        if (timeoutMillis < 0) throw new IllegalArgumentException("Invalid socket timeout.");
+        ensureOpen();
+        socket.setSoTimeout(timeoutMillis);
+    }
+
     public byte[] copySessionKey() {
         if (closed) throw new IllegalStateException("Session is closed.");
         return sessionKey.clone();
