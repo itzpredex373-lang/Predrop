@@ -101,9 +101,11 @@ public class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this,
                             (incoming ? "Received " : "Sent ") + result.fileName,
                             Toast.LENGTH_LONG).show();
+                    if ("Transfers".equals(currentPage)) render();
                 }
                 @Override public void onServiceError(String message) {
                     Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                    if ("Transfers".equals(currentPage)) render();
                 }
             });
         }
@@ -316,9 +318,22 @@ public class MainActivity extends Activity {
     }
 
     private void renderTransfers() {
-        heading("Transfers", "Track active and completed file transfers.");
-        card(content, label("No active transfers", 17, WHITE, true));
-        content.addView(label("Pause, resume, retry and transfer history will appear here after the transfer engine is connected.", 13, MUTED, false));
+        heading("Transfers", "Pause or cancel active transfers.");
+        List<String> active = serviceBound && transferService != null
+                ? transferService.getActiveTransferIds() : new ArrayList<>();
+        if (active.isEmpty()) {
+            card(content, label("No active transfers", 17, WHITE, true));
+        } else {
+            for (String jobId : active) {
+                LinearLayout item = column();
+                item.addView(label("Transfer " + jobId.substring(0, 8), 15, WHITE, true));
+                item.addView(action("Pause", false, () -> transferService.pauseTransfer(jobId)));
+                item.addView(action("Resume", false, () -> transferService.resumeTransfer(jobId)));
+                item.addView(action("Cancel", false, () -> transferService.cancelTransfer(jobId)));
+                card(content, item);
+            }
+        }
+        content.addView(label("Transfers stream in bounded chunks and verify SHA-256 before saving. Resume after a connection drop is not implemented yet.", 12, MUTED, false));
     }
 
     private void renderDevices() {
