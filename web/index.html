@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Predrop — Local file sharing</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Predrop home"><span class="brand-mark">P</span><span>Predrop</span></a>
+      <button class="icon-button" id="settingsButton" aria-label="Settings" title="Settings">⚙</button>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">LOCAL FILE SHARING</p>
+      <h1>Send files.<br><span>Simply.</span></h1>
+      <p class="subtext">Fast transfers between your own devices. No cloud. No account.</p>
+    </section>
+
+    <section class="device-panel">
+      <div class="section-heading">
+        <div><h2>Nearby devices</h2><p id="deviceStatus">Demo preview · discovery not connected</p></div>
+        <button class="text-button" id="refreshButton">↻ Refresh</button>
+      </div>
+      <div class="device-list">
+        <button class="device" data-device="My Windows PC">
+          <span class="device-icon">▣</span>
+          <span class="device-copy"><strong>My Windows PC</strong><small>Windows · Example device</small></span>
+          <span class="chevron">›</span>
+        </button>
+        <button class="device" data-device="Android Phone">
+          <span class="device-icon">▯</span>
+          <span class="device-copy"><strong>Android Phone</strong><small>Android · Example device</small></span>
+          <span class="chevron">›</span>
+        </button>
+      </div>
+      <button class="outline-button" id="pairButton">＋ Connect with IP or QR code</button>
+    </section>
+
+    <section class="send-panel">
+      <div><h2>Send files</h2><p id="selectionText">Choose files to prepare a transfer.</p></div>
+      <button class="primary-button" id="chooseButton">Choose files</button>
+      <input id="fileInput" type="file" multiple hidden>
+      <ul id="fileList" class="file-list" aria-live="polite"></ul>
+    </section>
+
+    <footer><span class="status-dot"></span> Direct device-to-device sharing <span class="footer-separator">·</span> Predrop preview</footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./js/app.js"></script>
+</body>
+</html>
