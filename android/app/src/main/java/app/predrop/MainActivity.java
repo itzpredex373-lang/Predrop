@@ -262,6 +262,8 @@ public class MainActivity extends Activity {
     private Button action(String title, boolean primary, Runnable callback) {
         Button b = new Button(this);
         b.setText(title);
+        b.setContentDescription(title);
+        b.setMinimumHeight(dp(48));
         b.setAllCaps(false);
         b.setTextColor(primary ? Color.rgb(8, 35, 27) : WHITE);
         b.setBackgroundTintList(ColorStateList.valueOf(
