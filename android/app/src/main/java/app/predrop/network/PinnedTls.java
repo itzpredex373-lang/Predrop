@@ -103,11 +103,24 @@ public final class PinnedTls {
         if (context == null || host == null || host.trim().isEmpty() || port < 1 || port > 65535) {
             throw new IllegalArgumentException("Invalid TLS endpoint.");
         }
+        InetAddress localPeerAddress = null;
+        try {
+            for (InetAddress candidate : InetAddress.getAllByName(host)) {
+                if (LocalNetworkAddresses.isPrivateLocalAddress(candidate)) {
+                    localPeerAddress = candidate;
+                    break;
+                }
+            }
+        } catch (Exception e) {
+            throw new java.io.IOException("Could not resolve a local Predrop peer.", e);
+        }
+        if (localPeerAddress == null) throw new java.io.IOException("Predrop connections are limited to private local network addresses.");
+        String peerHost = localPeerAddress.getHostAddress();
         Socket raw = new Socket();
         try {
-            raw.connect(new java.net.InetSocketAddress(host, port), 10_000);
+            raw.connect(new java.net.InetSocketAddress(localPeerAddress, port), 10_000);
             SSLSocket socket = (SSLSocket) context.getSocketFactory()
-                    .createSocket(raw, host, port, true);
+                    .createSocket(raw, peerHost, port, true);
             socket.setEnabledProtocols(supportedProtocols(socket.getSupportedProtocols()));
             socket.setUseClientMode(true);
             socket.setSoTimeout(10_000);
