@@ -1,0 +1,55 @@
+<Window x:Class="Predrop.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Predrop" Height="620" Width="480"
+        MinHeight="560" MinWidth="400"
+        WindowStartupLocation="CenterScreen"
+        Background="#0B1220" Foreground="#F4F7FB">
+    <Grid Margin="28">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0">
+            <Border Width="36" Height="36" CornerRadius="11" Background="#74E0BD">
+                <TextBlock Text="P" Foreground="#092019" FontSize="21" FontWeight="Bold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="Predrop" FontSize="19" FontWeight="Bold"
+                       VerticalAlignment="Center" Margin="10,0,0,0"/>
+        </DockPanel>
+
+        <StackPanel Grid.Row="1" Margin="0,42,0,26">
+            <TextBlock Text="Send files." FontSize="42" FontWeight="Bold"/>
+            <TextBlock Text="Simply." FontSize="42" FontWeight="Bold" Foreground="#74E0BD"/>
+            <TextBlock Text="Direct sharing between your devices. No cloud. No account."
+                       Foreground="#91A1B7" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="2" Background="#111C2D" BorderBrush="#26364C"
+                BorderThickness="1" CornerRadius="18" Padding="18" VerticalAlignment="Top">
+            <StackPanel>
+                <TextBlock Text="Nearby devices" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock x:Name="StatusText" Text="Device discovery is not connected yet."
+                           Foreground="#91A1B7" FontSize="12" Margin="0,7,0,18"/>
+                <Button Content="Refresh devices" Height="42" Click="Refresh_Click"
+                        Background="#74E0BD" Foreground="#092019" BorderThickness="0"
+                        FontWeight="Bold"/>
+                <Button Content="Connect with IP or QR code" Height="42" Margin="0,10,0,0"
+                        Click="Pair_Click" Background="#172438" Foreground="#F4F7FB"
+                        BorderBrush="#42566E"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="3" Margin="0,20,0,0">
+            <Button Content="Choose files" Height="48" Click="ChooseFiles_Click"
+                    Background="#74E0BD" Foreground="#092019" BorderThickness="0"
+                    FontWeight="Bold"/>
+            <TextBlock Text="Predrop  •  Local network sharing" Foreground="#91A1B7"
+                       FontSize="11" HorizontalAlignment="Center" Margin="0,18,0,0"/>
+        </StackPanel>
+    </Grid>
+</Window>
