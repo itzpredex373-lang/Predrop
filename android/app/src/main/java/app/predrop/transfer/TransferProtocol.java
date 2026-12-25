@@ -172,7 +172,7 @@ public final class TransferProtocol {
         }
         if (!"offer".equals(offer.optString("type"))) throw new IOException("Invalid transfer offer.");
         if (rateLimiter != null && !rateLimiter.allow(
-                session.getPeerDeviceId(), System.currentTimeMillis())) {
+                session.getPeerDeviceId(), System.nanoTime() / 1_000_000L)) {
             sendDecision(session, false);
             throw new IOException("This device has sent too many transfer requests. Try again later.");
         }
