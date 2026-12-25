@@ -1,6 +1,5 @@
 package app.predrop.security;
 
-import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -37,7 +36,13 @@ public final class SessionCrypto {
                 initiatorNonce, responderNonce, role);
         byte[] transcript = transcript(initiatorId, responderId,
                 initiatorNonce, responderNonce, role);
-        return hmac(peerSecret, concat(PROOF_DOMAIN, transcript));
+        byte[] payload = concat(PROOF_DOMAIN, transcript);
+        try {
+            return hmac(peerSecret, payload);
+        } finally {
+            Arrays.fill(transcript, (byte) 0);
+            Arrays.fill(payload, (byte) 0);
+        }
     }
 
     public static boolean verifyProof(
@@ -85,19 +90,21 @@ public final class SessionCrypto {
         if (length < 1 || length > 255 * 32) {
             throw new GeneralSecurityException("Invalid HKDF output length.");
         }
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] result = new byte[length];
         byte[] previous = new byte[0];
+        int offset = 0;
         int counter = 1;
-        while (output.size() < length) {
+        while (offset < length) {
             byte[] blockInput = concat(previous, info, new byte[]{(byte) counter});
             byte[] block = hmac(prk, blockInput);
             Arrays.fill(previous, (byte) 0);
             Arrays.fill(blockInput, (byte) 0);
+            int count = Math.min(block.length, length - offset);
+            System.arraycopy(block, 0, result, offset, count);
+            offset += count;
             previous = block;
-            output.write(block, 0, block.length);
             counter++;
         }
-        byte[] result = Arrays.copyOf(output.toByteArray(), length);
         Arrays.fill(previous, (byte) 0);
         return result;
     }
