@@ -26,8 +26,10 @@ public final class DeviceDiscovery {
         public final String host;
         public final int port;
         public final String deviceId;
-        Peer(String name, String host, int port, String deviceId) {
-            this.name = name; this.host = host; this.port = port; this.deviceId = deviceId;
+        private final String serviceName;
+        Peer(String name, String host, int port, String deviceId, String serviceName) {
+            this.name = name; this.host = host; this.port = port;
+            this.deviceId = deviceId; this.serviceName = serviceName;
         }
     }
 
@@ -76,7 +78,8 @@ public final class DeviceDiscovery {
                         String advertisedName = info.getAttributes().containsKey("deviceName")
                         ? new String(info.getAttributes().get("deviceName"), java.nio.charset.StandardCharsets.UTF_8)
                         : info.getServiceName();
-                Peer peer = new Peer(safeDeviceName(advertisedName), info.getHost().getHostAddress(), info.getPort(), deviceId);
+                Peer peer = new Peer(safeDeviceName(advertisedName), info.getHost().getHostAddress(),
+                        info.getPort(), deviceId, info.getServiceName());
                         synchronized (DeviceDiscovery.this) {
                             boolean duplicate = false;
                             for (Peer p : peers) if (p.name.equals(peer.name) && p.host.equals(peer.host)) duplicate = true;
@@ -88,7 +91,7 @@ public final class DeviceDiscovery {
             }
             @Override public void onServiceLost(NsdServiceInfo service) {
                 synchronized (DeviceDiscovery.this) {
-                    for (int i = peers.size() - 1; i >= 0; i--) if (peers.get(i).name.equals(service.getServiceName())) peers.remove(i);
+                    for (int i = peers.size() - 1; i >= 0; i--) if (peers.get(i).serviceName.equals(service.getServiceName())) peers.remove(i);
                     publish(listener);
                 }
             }
