@@ -424,7 +424,8 @@ public class MainActivity extends Activity {
         nav.setPadding(dp(8), dp(7), dp(8), dp(7));
         nav.setBackgroundColor(PANEL);
         String[][] pages = {
-                {"⇄", "Transfers"}, {"▣", "Devices"}, {"⚙", "Settings"}
+                {"⌂", "Home"}, {"↗", "Send"}, {"⇄", "Transfers"},
+                {"▣", "Devices"}, {"⚙", "Settings"}
         };
         for (String[] item : pages) {
             String page = item[1];
@@ -502,6 +503,31 @@ public class MainActivity extends Activity {
         gap(content, 8);
         content.addView(label(discoveryStatus, 12, MUTED, false));
         addDiscoveredPeers();
+        renderHomeRecentActivity();
+    }
+
+    private void renderHomeRecentActivity() {
+        gap(content, 20);
+        content.addView(label("RECENT ACTIVITY", 11, MINT, true));
+        List<TransferHistoryStore.Entry> recent = new TransferHistoryStore(this).list();
+        if (recent.isEmpty()) {
+            gap(content, 8);
+            content.addView(label("Your completed transfers will appear here.", 13, MUTED, false));
+            return;
+        }
+        int limit = Math.min(5, recent.size());
+        for (int i = 0; i < limit; i++) {
+            TransferHistoryStore.Entry entry = recent.get(i);
+            LinearLayout row = column();
+            row.addView(label(("SEND".equals(entry.direction) ? "↗ Sent  " : "↓ Received  ")
+                    + entry.fileName, 13, WHITE, true));
+            row.addView(label(formatBytes(entry.bytes) + " • "
+                    + java.text.DateFormat.getDateTimeInstance(
+                    java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                    .format(new java.util.Date(entry.timestamp)), 11, MUTED, false));
+            card(content, row);
+        }
+        content.addView(action("View all transfers", false, () -> navigate("Transfers")), params(-2));
     }
 
     private void renderSend() {
@@ -816,6 +842,28 @@ public class MainActivity extends Activity {
 
     private void renderSettings() {
         heading("Settings", "Make Predrop work the way you want.");
+        android.widget.EditText settingsSearch = new android.widget.EditText(this);
+        settingsSearch.setSingleLine(true);
+        settingsSearch.setTextColor(WHITE);
+        settingsSearch.setHintTextColor(MUTED);
+        settingsSearch.setHint("⌕  Search settings");
+        settingsSearch.setTextSize(14);
+        settingsSearch.setPadding(dp(14), dp(10), dp(14), dp(10));
+        settingsSearch.setBackground(roundBackground(Color.rgb(30, 44, 63), 14));
+        content.addView(settingsSearch, params(dp(50)));
+        gap(content, 12);
+        settingsSearch.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence query, int start, int before, int count) {
+                String needle = query == null ? "" : query.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                for (int i = 6; i < content.getChildCount(); i++) {
+                    View section = content.getChildAt(i);
+                    section.setVisibility(needle.isEmpty() || containsSettingsText(section, needle)
+                            ? View.VISIBLE : View.GONE);
+                }
+            }
+            @Override public void afterTextChanged(android.text.Editable s) { }
+        });
         DeviceProfileStore profile = new DeviceProfileStore(this);
 
         LinearLayout usernameCard = column();
@@ -913,11 +961,89 @@ public class MainActivity extends Activity {
                 render();
             } catch (Exception e) { showMessage("Could not reset folder: " + e.getMessage()); }
         }));
+        storageCard.addView(label("Predrop cache: " + formatBytes(directoryBytes(getCacheDir())),
+                12, MUTED, false));
+        storageCard.addView(action("Clear temporary cache", false, () -> {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Clear temporary cache?")
+                    .setMessage("Only temporary app cache will be deleted. Your queued files, received files, trusted devices and transfer history will stay untouched.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Clear", (dialog, which) -> {
+                        File cache = getCacheDir();
+                        File[] items = cache.listFiles();
+                        if (items != null) for (File item : items) {
+                            if (item.isDirectory()) deleteCacheTree(item);
+                            else item.delete();
+                        }
+                        render();
+                        showMessage("Temporary cache cleared.");
+                    }).show();
+        }));
         card(content, storageCard);
+
+        LinearLayout historyCard = column();
+        historyCard.addView(label("TRANSFER HISTORY", 11, MINT, true));
+        gap(historyCard, 6);
+        historyCard.addView(label("Export a text report of completed transfers, including file names, sizes and SHA-256 checksums.", 12, MUTED, false));
+        gap(historyCard, 8);
+        historyCard.addView(action("Export transfer history", false, this::exportTransferHistory));
+        card(content, historyCard);
 
         card(content, label("PRIVACY & SECURITY\nFiles stay on your local network. Trusted devices use pinned TLS and encrypted saved credentials. Unknown devices cannot send files until trusted.",
                 13, WHITE, false));
         content.addView(label("Version 0.1.0 • Development build", 12, MUTED, false));
+    }
+
+    private boolean containsSettingsText(View view, String needle) {
+        if (view instanceof TextView) {
+            CharSequence text = ((TextView) view).getText();
+            return text != null && text.toString().toLowerCase(java.util.Locale.ROOT).contains(needle);
+        }
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (containsSettingsText(group.getChildAt(i), needle)) return true;
+            }
+        }
+        return false;
+    }
+
+    private void deleteCacheTree(File directory) {
+        if (directory == null || !directory.exists()) return;
+        File[] files = directory.listFiles();
+        if (files != null) for (File file : files) {
+            if (file.isDirectory()) deleteCacheTree(file);
+            else file.delete();
+        }
+        directory.delete();
+    }
+
+    private long directoryBytes(File directory) {
+        if (directory == null || !directory.exists()) return 0L;
+        long total = 0L;
+        File[] files = directory.listFiles();
+        if (files == null) return 0L;
+        for (File file : files) {
+            if (file.isDirectory()) total += directoryBytes(file);
+            else total += Math.max(0L, file.length());
+        }
+        return total;
+    }
+
+    private void exportTransferHistory() {
+        List<TransferHistoryStore.Entry> entries = new TransferHistoryStore(this).list();
+        StringBuilder report = new StringBuilder("Predrop transfer history\\n");
+        for (TransferHistoryStore.Entry entry : entries) {
+            report.append(entry.direction).append(" | ").append(entry.fileName)
+                    .append(" | ").append(formatBytes(entry.bytes)).append(" | ")
+                    .append(new java.util.Date(entry.timestamp)).append(" | SHA-256 ")
+                    .append(entry.sha256).append('\\n');
+        }
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("text/plain");
+        share.putExtra(Intent.EXTRA_SUBJECT, "Predrop transfer history");
+        share.putExtra(Intent.EXTRA_TEXT, report.toString());
+        startActivity(Intent.createChooser(share, "Export transfer history"));
     }
 
     private void promptForUsernameIfNeeded() {
