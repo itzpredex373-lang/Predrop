@@ -11,6 +11,7 @@ public final class TransferPreferences {
     private static final String PREFS = "predrop_transfer_preferences_v1";
     private static final String KEY_PROFILE = "optimization_profile";
     private static final String KEY_AUTO_RECEIVE = "auto_start_receiving";
+    private static final String KEY_RECEIVING_ENABLED = "receiving_enabled";
     private final SharedPreferences preferences;
 
     public TransferPreferences(Context context) {
@@ -41,6 +42,17 @@ public final class TransferPreferences {
 
     public boolean isAutoStartReceiving() {
         return preferences.getBoolean(KEY_AUTO_RECEIVE, false);
+    }
+
+    /** Persist explicit receive state so a sticky service restart restores only receiving mode. */
+    public boolean isReceivingEnabled() {
+        return preferences.getBoolean(KEY_RECEIVING_ENABLED, false);
+    }
+
+    public void setReceivingEnabled(boolean enabled) {
+        if (!preferences.edit().putBoolean(KEY_RECEIVING_ENABLED, enabled).commit()) {
+            throw new IllegalStateException("Could not save receiving state.");
+        }
     }
 
     public void setAutoStartReceiving(boolean enabled) {
