@@ -21,13 +21,14 @@ public class PrivateAddressValidatorTest {
 
     @Test public void acceptsOnlyLocalIpv6Ranges() {
         assertTrue(PrivateAddressValidator.isPrivateLiteral("fd12:3456:789a::1"));
-        assertTrue(PrivateAddressValidator.isPrivateLiteral("fe80::1234"));
+        assertFalse(PrivateAddressValidator.isPrivateLiteral("fe80::1234"));
         assertFalse(PrivateAddressValidator.isPrivateLiteral("2001:4860:4860::8888"));
         assertFalse(PrivateAddressValidator.isPrivateLiteral("::1"));
     }
 
     @Test public void rejectsZoneIdentifiersAndNull() {
         assertFalse(PrivateAddressValidator.isPrivateLiteral("fe80::1%wlan0"));
+        assertFalse(PrivateAddressValidator.isPrivateLiteral("192.168.001.1"));
         assertFalse(PrivateAddressValidator.isPrivateLiteral(null));
     }
 }
