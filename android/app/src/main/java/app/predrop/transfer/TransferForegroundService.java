@@ -69,6 +69,7 @@ public final class TransferForegroundService extends Service {
     private TrustedPeerServer server;
     private DeviceAdvertiser advertiser;
     private PowerManager.WakeLock transferWakeLock;
+    private long lastWakeLockRefreshMillis;
     private volatile ServiceListener listener;
     private volatile boolean listening;
 
@@ -201,6 +202,7 @@ public final class TransferForegroundService extends Service {
     }
 
     private void reportProgress(String jobId, TransferProgress tracker, long bytes, long total) {
+        acquireTransferWakeLock();
         TransferProgress.Snapshot snapshot = tracker.update(bytes, total);
         if (!tracker.shouldNotify()) return;
         ServiceListener callback = listener;
@@ -243,7 +245,10 @@ public final class TransferForegroundService extends Service {
 
     public void resumeTransfer(String jobId) {
         TransferControl control = activeControls.get(jobId);
-        if (control != null) control.resume();
+        if (control != null) {
+            acquireTransferWakeLock();
+            control.resume();
+        }
     }
 
     public void cancelTransfer(String jobId) {
@@ -299,12 +304,17 @@ public final class TransferForegroundService extends Service {
     }
 
     private synchronized void acquireTransferWakeLock() {
-        if (transferWakeLock != null && transferWakeLock.isHeld()) return;
+        long now = System.currentTimeMillis();
+        if (transferWakeLock != null && transferWakeLock.isHeld()) {
+            if (now - lastWakeLockRefreshMillis < 10L * 60L * 1000L) return;
+            try { transferWakeLock.release(); } catch (RuntimeException ignored) { }
+        }
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         if (power == null) return;
         transferWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Predrop:Transfer");
         transferWakeLock.setReferenceCounted(false);
         transferWakeLock.acquire(30L * 60L * 1000L);
+        lastWakeLockRefreshMillis = now;
     }
 
     private synchronized void releaseTransferWakeLockIfIdle() {
