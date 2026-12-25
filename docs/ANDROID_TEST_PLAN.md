@@ -43,6 +43,14 @@ This plan is a release gate, not a statement that tests have already passed. Rec
 - [ ] Confirm temporary files are removed after failed transfers and stale cleanup touches only Predrop-owned names.
 - [ ] Confirm a successful transfer is not reported as failed if local queue cleanup fails.
 
+
+## UI responsiveness and file intake
+- [ ] Share a multi-gigabyte file from another app and confirm Predrop remains responsive while importing in the background.
+- [ ] Recreate the Activity during share import and confirm the same share intent is not imported twice.
+- [ ] Deny or revoke a SAF persistable grant and confirm the file is not queued as sendable.
+- [ ] Fill the private inbox / run out of storage during share import and confirm partial imports are deleted and the user sees an actionable error.
+- [ ] Verify truncated frame headers, truncated payloads, negative lengths, oversized lengths, and clean EOF are handled distinctly by the transfer framing tests.
+
 ## Network and security
 - [ ] Test reachable same-Wi-Fi, phone hotspot, and USB-tethering networks where the OS exposes a peer-reachable interface.
 - [ ] Confirm client/AP isolation is reported as a connectivity limitation rather than bypassed.
