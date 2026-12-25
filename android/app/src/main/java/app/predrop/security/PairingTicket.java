@@ -12,9 +12,8 @@ import java.security.SecureRandom;
 /**
  * Short-lived QR pairing ticket payload.
  *
- * The ticket is a bootstrap secret, not a trusted session. The receiving UI must show
- * the matching confirmation code and require explicit user approval before saving trust.
- * A transport handshake and mutual approval protocol must still be completed separately.
+ * The ticket is a bootstrap secret, not a trusted session. Both devices establish
+ * pinned TLS, compare the confirmation code, and explicitly approve before saving trust.
  */
 public final class PairingTicket {
     private static final String VERSION = "1";
