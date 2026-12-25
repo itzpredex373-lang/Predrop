@@ -147,10 +147,20 @@ public class MainActivity extends Activity {
         String action = intent.getAction();
         if (Intent.ACTION_SEND.equals(action)) {
             Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (uri == null && intent.getClipData() != null
+                    && intent.getClipData().getItemCount() > 0) {
+                uri = intent.getClipData().getItemAt(0).getUri();
+            }
             if (uri != null) addUri(importSharedUri(uri));
         } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
             ArrayList<Uri> items = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-            if (items != null) for (Uri uri : items) addUri(importSharedUri(uri));
+            if (items != null) {
+                for (Uri uri : items) addUri(importSharedUri(uri));
+            } else if (intent.getClipData() != null) {
+                for (int i = 0; i < intent.getClipData().getItemCount(); i++) {
+                    addUri(importSharedUri(intent.getClipData().getItemAt(i).getUri()));
+                }
+            }
         }
     }
 
