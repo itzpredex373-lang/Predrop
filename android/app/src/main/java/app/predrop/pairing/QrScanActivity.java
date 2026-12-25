@@ -30,6 +30,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** On-device QR scanner. Camera frames are processed locally and never uploaded. */
+@androidx.annotation.OptIn(markerClass = ExperimentalGetImage.class)
 public final class QrScanActivity extends ComponentActivity {
     public static final String EXTRA_QR_VALUE = "app.predrop.extra.QR_VALUE";
     private static final int CAMERA_REQUEST = 72;
@@ -62,7 +63,6 @@ public final class QrScanActivity extends ComponentActivity {
         }
     }
 
-    @ExperimentalGetImage
     private void startCamera() {
         ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
         future.addListener(() -> {
