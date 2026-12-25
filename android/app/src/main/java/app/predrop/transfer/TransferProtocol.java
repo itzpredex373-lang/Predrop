@@ -434,11 +434,6 @@ public final class TransferProtocol {
     }
 
     private static String validateName(String value) throws IOException {
-        if (value == null || value.trim().isEmpty() || value.length() > 255
-                || value.equals(".") || value.equals("..") || value.contains("/")
-                || value.contains("\\") || value.matches(".*[\\p{Cntrl}].*")) {
-            throw new IOException("Unsafe file name.");
-        }
-        return value.trim();
+        return SafeFileName.validate(value == null ? null : value.trim());
     }
 }
