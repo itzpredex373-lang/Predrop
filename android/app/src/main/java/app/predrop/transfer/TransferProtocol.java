@@ -172,7 +172,7 @@ public final class TransferProtocol {
         }
         if (!"offer".equals(offer.optString("type"))) throw new IOException("Invalid transfer offer.");
         if (rateLimiter != null && !rateLimiter.allow(
-                session.getPeerDeviceId(), System.nanoTime() / 1_000_000L)) {
+                session.getPeerDeviceId(), android.os.SystemClock.elapsedRealtime())) {
             sendDecision(session, false);
             throw new IOException("This device has sent too many transfer requests. Try again later.");
         }
@@ -345,7 +345,7 @@ public final class TransferProtocol {
             throw new IOException("The selected receive folder is unavailable or read-only.");
         }
         if (rateLimiter != null && !rateLimiter.allow(
-                session.getPeerDeviceId(), System.nanoTime() / 1_000_000L)) {
+                session.getPeerDeviceId(), android.os.SystemClock.elapsedRealtime())) {
             sendDecision(session, false);
             throw new IOException("This device has sent too many transfer requests. Try again later.");
         }
