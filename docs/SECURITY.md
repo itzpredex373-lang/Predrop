@@ -37,7 +37,7 @@ This is the implementation contract for the Android-first release. A feature is 
 - Reuse a live authenticated TLS connection for a transfer session.
 - Use TLS 1.2+ (TLS 1.3 where supported) with exact certificate fingerprint pinning exchanged during reciprocal QR pairing. Never disable certificate validation to make local TLS work.
 - Stream data with bounded buffers and adaptive chunk sizes. Avoid loading whole files into memory.
-- Hash while streaming where practical; compare the final SHA-256 before atomically moving the temporary file into the destination.
+- Hash while streaming; compare the final SHA-256 before finalizing the temporary file (use atomic rename where the destination provider supports it).
 - Do not recompress already-compressed formats by default.
 - Benchmark encryption, hashing, storage, and network separately. Do not claim a speed target until tested on representative devices.
 
@@ -80,13 +80,12 @@ This is the implementation contract for the Android-first release. A feature is 
 
 ## Current implementation status
 
-Implemented Android source modules include encrypted trusted-device storage, installation identity, reciprocal QR pairing, on-device QR generation/scanning, one-time ticket replay protection, mutual certificate-pinned TLS pairing, HMAC challenge-response, trusted-peer TLS reconnection, private-interface-only local service discovery/advertisement, a foreground transfer service, receiver consent notifications, bounded file streaming, SHA-256 verification, temporary-file finalization, cooperative pause/cancel controls, and best-effort remote trust revocation with active-session closure.
+Implemented Android source modules include encrypted trusted-device storage, installation identity, reciprocal QR pairing, on-device QR generation/scanning, one-time ticket replay protection, mutual certificate-pinned TLS pairing, HMAC challenge-response, trusted-peer TLS reconnection, private-interface-only local service discovery/advertisement, a foreground transfer service with screen-off wake-lock handling, receiver consent notifications, bounded file streaming, SHA-256 verification, temporary-file finalization, cooperative pause/resume/cancel controls, live progress/speed/ETA, persistent transfer history, SAF receive-folder support, bounded folder-to-ZIP packaging, per-peer request limits, stale-file cleanup, and best-effort remote trust revocation with active-session closure.
 
 Important remaining gaps:
 - Source has not yet been built or run on a real Android device. Unit tests have been added but have not been executed.
-- Remote revocation is implemented as an authenticated best-effort request; offline peers cannot be remotely updated until they reconnect.
-- Transfer retry/resume after connection loss remains pending. Stale Predrop partial files and old unqueued private share imports are cleaned on service startup.
-- Live progress, speed/ETA, persistent transfer history, user-selected SAF receive folders, and bounded per-peer request limits have source implementations but have not been runtime-tested.
+- Remote revocation is an authenticated best-effort request; an offline peer cannot be updated until it reconnects.
+- Safe resume from the last verified offset after a connection drop remains pending. Queue retry currently restarts the file from the beginning.
 - The current implementation has not undergone a dependency audit, static analysis, interoperability testing, or independent security review.
 
 Do not describe Predrop as audited, vulnerability-free, or release-ready until the release gates pass.
