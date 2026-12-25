@@ -51,7 +51,7 @@ jobs:
         run: gradle --no-daemon assembleRelease
       - name: Upload test and lint reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Predrop-Android-Verification-Reports
           path: |
@@ -59,7 +59,7 @@ jobs:
             android/app/build/reports/lint-results*
           if-no-files-found: ignore
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Predrop-Android-Release-Candidate
           path: android/app/build/outputs/apk/release/*.apk
