@@ -22,6 +22,7 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
     private static final int MAGIC = 0x50524431; // PRD1
     private static final int MAX_ID_BYTES = 128;
     private static final int MAX_CHUNK_BYTES = 64 * 1024;
+    private static final int DEFAULT_READ_TIMEOUT_MS = 120_000;
     private final SSLSocket socket;
     private final DataInputStream input;
     private final DataOutputStream output;
@@ -38,6 +39,8 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         this.peerDeviceId = peerDeviceId;
         this.input = new DataInputStream(socket.getInputStream());
         this.output = new DataOutputStream(socket.getOutputStream());
+        // Bound idle authenticated sessions so a trusted peer cannot occupy a worker forever.
+        socket.setSoTimeout(DEFAULT_READ_TIMEOUT_MS);
         this.sessionKey = key.clone();
     }
 
