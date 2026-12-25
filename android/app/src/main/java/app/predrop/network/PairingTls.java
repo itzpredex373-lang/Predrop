@@ -20,8 +20,7 @@ public final class PairingTls {
 
     public static AuthenticatedTlsSession connect(
             Context context, String localDeviceId, String host, int port,
-            PairingTicket scannedPeerTicket, HandshakeReplayGuard replayGuard,
-            Runnable onListenerReady) throws Exception {
+            PairingTicket scannedPeerTicket, HandshakeReplayGuard replayGuard) throws Exception {
         validate(localDeviceId, port, scannedPeerTicket, replayGuard);
         byte[] pin = scannedPeerTicket.copyCertificatePin();
         byte[] secret = scannedPeerTicket.copySecretForPairingProtocol();
@@ -48,7 +47,8 @@ public final class PairingTls {
     /** Accepts on every reachable private interface so NSD can resolve any active Wi-Fi/hotspot address. */
     public static AuthenticatedTlsSession acceptOne(
             Context context, String localDeviceId, InetAddress ignoredAddress, int port,
-            PairingTicket scannedPeerTicket, HandshakeReplayGuard replayGuard) throws Exception {
+            PairingTicket scannedPeerTicket, HandshakeReplayGuard replayGuard,
+            Runnable onListenerReady) throws Exception {
         validate(localDeviceId, port, scannedPeerTicket, replayGuard);
         java.util.List<InetAddress> addresses = LocalNetworkAddresses.getLocalAddresses();
         if (addresses.isEmpty()) throw new IllegalStateException(
