@@ -43,7 +43,10 @@ public final class IncomingTransferRequests {
             throw new IllegalArgumentException("Unsafe file name.");
         if (fileSize < 0) throw new IllegalArgumentException("Invalid file size.");
         expire(now);
-        long pending = requests.values().stream().filter(r -> r.status == Status.WAITING).count();
+        int pending = 0;
+        for (Request existing : requests.values()) {
+            if (existing.status == Status.WAITING) pending++;
+        }
         if (pending >= MAX_PENDING) throw new IllegalStateException("Too many pending receive requests.");
         String id = UUID.randomUUID().toString();
         Request request = new Request(id, authenticatedDeviceId, safeName(displayName),
