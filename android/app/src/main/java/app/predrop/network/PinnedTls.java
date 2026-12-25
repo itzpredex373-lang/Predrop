@@ -56,6 +56,48 @@ public final class PinnedTls {
         }
     }
 
+    /** Server trust manager accepts only certificates explicitly pinned in the local trust store. */
+    public static SSLContext createTrustedPeersServerContext(
+            javax.net.ssl.KeyManager[] localIdentity,
+            final app.predrop.security.TrustedDeviceStore store)
+            throws GeneralSecurityExceptionCompat {
+        if (store == null) throw new GeneralSecurityExceptionCompat("Trusted-device store is required.");
+        X509TrustManager trust = new X509TrustManager() {
+            private void verify(X509Certificate[] chain) throws CertificateException {
+                if (chain == null || chain.length == 0 || chain.length > 8) {
+                    throw new CertificateException("Peer certificate chain is missing.");
+                }
+                X509Certificate leaf = chain[0];
+                leaf.checkValidity();
+                try {
+                    byte[] actual = MessageDigest.getInstance("SHA-256").digest(leaf.getEncoded());
+                    boolean matched = false;
+                    for (app.predrop.security.TrustedDeviceStore.TrustedDevice device : store.listTrustedDevices()) {
+                        byte[] expected = store.getCertificatePin(device.deviceId);
+                        if (expected != null && MessageDigest.isEqual(actual, expected)) matched = true;
+                        if (expected != null) Arrays.fill(expected, (byte) 0);
+                    }
+                    Arrays.fill(actual, (byte) 0);
+                    if (!matched) throw new CertificateException("Untrusted Predrop device certificate.");
+                } catch (CertificateException e) {
+                    throw e;
+                } catch (Exception e) {
+                    throw new CertificateException("Could not check trusted device pins.", e);
+                }
+            }
+            @Override public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException { verify(chain); }
+            @Override public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException { verify(chain); }
+            @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+        };
+        try {
+            SSLContext context = SSLContext.getInstance("TLS");
+            context.init(localIdentity, new X509TrustManager[]{trust}, new java.security.SecureRandom());
+            return context;
+        } catch (NoSuchAlgorithmException | KeyManagementException e) {
+            throw new GeneralSecurityExceptionCompat("Could not initialize trusted-peer TLS server.", e);
+        }
+    }
+
     public static SSLSocket connect(SSLContext context, String host, int port)
             throws java.io.IOException {
         if (context == null || host == null || host.trim().isEmpty() || port < 1 || port > 65535) {
