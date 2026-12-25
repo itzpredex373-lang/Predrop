@@ -27,6 +27,10 @@ public final class TransferProtocol {
         boolean approve(IncomingTransferRequests.Request request) throws Exception;
     }
 
+    public static final class RemoteRevocationException extends IOException {
+        public RemoteRevocationException() { super("The remote device revoked this trust relationship."); }
+    }
+
     public static final class Result {
         public final String fileName;
         public final long bytes;
@@ -116,6 +120,19 @@ public final class TransferProtocol {
             throw new IllegalArgumentException("Missing receive parameters.");
         }
         JSONObject offer = receiveControl(session);
+        if ("revoke-trust".equals(offer.optString("type"))) {
+            if (!session.getLocalDeviceId().equals(offer.optString("targetDeviceId"))) {
+                throw new SecurityException("Trust revocation target does not match this installation.");
+            }
+            if (trustedStore != null && trustedStore.isTrusted(session.getPeerDeviceId())) {
+                trustedStore.removeTrustedDevice(session.getPeerDeviceId());
+            }
+            JSONObject acknowledgement = new JSONObject();
+            acknowledgement.put("type", "trust-revoked");
+            acknowledgement.put("targetDeviceId", session.getPeerDeviceId());
+            sendControl(session, acknowledgement);
+            throw new RemoteRevocationException();
+        }
         if (!"offer".equals(offer.optString("type"))) throw new IOException("Invalid transfer offer.");
         String name = validateName(offer.optString("name"));
         long size = offer.optLong("size", -1);
@@ -212,6 +229,19 @@ public final class TransferProtocol {
             return new Result(name, received, actualHash, finalFile);
         } finally {
             if (!finalized && temporary.exists()) temporary.delete();
+        }
+    }
+
+    public static void sendTrustRevocation(AuthenticatedTlsSession session) throws Exception {
+        if (session == null) throw new IllegalArgumentException("Authenticated session is required.");
+        JSONObject revoke = new JSONObject();
+        revoke.put("type", "revoke-trust");
+        revoke.put("targetDeviceId", session.getPeerDeviceId());
+        sendControl(session, revoke);
+        JSONObject acknowledgement = receiveControl(session);
+        if (!"trust-revoked".equals(acknowledgement.optString("type"))
+                || !session.getPeerDeviceId().equals(acknowledgement.optString("targetDeviceId"))) {
+            throw new SecurityException("Remote device did not confirm trust revocation.");
         }
     }
 
