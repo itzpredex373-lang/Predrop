@@ -158,6 +158,7 @@ public final class TransferForegroundService extends Service {
                 control.setCancelAction(session::close);
                 TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control,
                         (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
+                new TransferHistoryStore(this).record("SEND", result.fileName, result.bytes, result.sha256);
                 new PendingFileQueue(this).remove(source);
                 deleteImportedShare(source);
                 ServiceListener callback = listener;
@@ -289,6 +290,7 @@ public final class TransferForegroundService extends Service {
                         request -> awaitUserApproval(request), quota, control,
                         (bytes, total) -> reportProgress(jobId, tracker, bytes, total), requestRateLimiter);
             }
+            new TransferHistoryStore(this).record("RECEIVE", result.fileName, result.bytes, result.sha256);
             ServiceListener callback = listener;
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
         } catch (TransferProtocol.RemoteRevocationException e) {
