@@ -65,7 +65,6 @@ public class MainActivity extends Activity {
     private ScrollView mainScroll;
     private TransferForegroundService transferService;
     private boolean serviceBound;
-    private android.widget.EditText manualPeerIpField;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -552,7 +551,7 @@ public class MainActivity extends Activity {
     }
 
     private void renderDevices() {
-        heading("Your devices", "Predrop devices discovered on your local network.");
+        heading("Your devices", "Find devices by username. No IP address entry is needed.");
         try {
             java.util.List<java.net.InetAddress> localAddresses =
                     app.predrop.network.LocalNetworkAddresses.getLocalAddresses();
@@ -566,17 +565,6 @@ public class MainActivity extends Activity {
                 gap(content, 10);
             }
         } catch (Exception ignored) { }
-        String previousManualIp = manualPeerIpField == null ? "" : manualPeerIpField.getText().toString();
-        manualPeerIpField = new android.widget.EditText(this);
-        manualPeerIpField.setText(previousManualIp);
-        manualPeerIpField.setSingleLine(true);
-        manualPeerIpField.setTextColor(WHITE);
-        manualPeerIpField.setHintTextColor(MUTED);
-        manualPeerIpField.setHint("Manual receiver IP (USB / discovery fallback)");
-        manualPeerIpField.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-        content.addView(manualPeerIpField, params(dp(52)));
-        gap(content, 8);
         content.addView(action("Pair a new device", true,
                 () -> startActivity(new Intent(this, PairingActivity.class))), params(-2));
         gap(content, 8);
@@ -614,14 +602,16 @@ public class MainActivity extends Activity {
                                 showMessage("Could not change Auto Accept: " + e.getMessage());
                             }
                         }));
-                item.addView(action("Send queued files to manual IP", false, () -> {
-                    String host = manualPeerIpField == null ? "" : manualPeerIpField.getText().toString().trim();
-                    if (host.isEmpty()) {
-                        showMessage("Enter the receiving device's private local IP address first.");
-                    } else {
-                        sendQueuedFiles(host, 45821, device.deviceId);
-                    }
-                }));
+                DeviceDiscovery.Peer onlinePeer = null;
+                for (DeviceDiscovery.Peer candidate : discoveredPeers) {
+                    if (candidate.deviceId.equals(device.deviceId)) { onlinePeer = candidate; break; }
+                }
+                final DeviceDiscovery.Peer selectedPeer = onlinePeer;
+                item.addView(action(selectedPeer == null ? "Find this device nearby" : "Send queued files",
+                        selectedPeer != null, () -> {
+                            if (selectedPeer != null) sendQueuedFiles(selectedPeer);
+                            else startDiscovery();
+                        }));
                 item.addView(action("Remove trust", false,
                         () -> confirmRemoveTrust(device.deviceId)));
                 card(content, item);
@@ -639,8 +629,7 @@ public class MainActivity extends Activity {
         for (DeviceDiscovery.Peer peer : discoveredPeers) {
             gap(content, 8);
             LinearLayout item = column();
-            item.addView(label(peer.name + "  •  " + peer.host + ":" + peer.port,
-                    13, WHITE, true));
+            item.addView(label("@" + peer.name, 15, WHITE, true));
             item.addView(label(peer.deviceId, 10, MUTED, false));
             boolean trusted = trustedStore.isTrusted(peer.deviceId);
             item.addView(label(trusted ? "Trusted device" : "Not paired",
@@ -842,19 +831,20 @@ public class MainActivity extends Activity {
     private void navigate(String page) {
         currentPage = page;
         render();
+        if ("Devices".equals(page)) startDiscovery();
     }
 
     private void startDiscovery() {
         discovery.stop();
-        discoveryStatus = "Searching for Predrop devices…";
+        discoveryStatus = "Searching for nearby Predrop usernames…";
         discoveredPeers.clear();
         render();
         discovery.start(new DeviceDiscovery.Listener() {
             @Override public void onDevicesChanged(List<DeviceDiscovery.Peer> peers) {
                 discoveredPeers = new ArrayList<>(peers);
                 discoveryStatus = peers.isEmpty()
-                        ? "No Predrop devices found yet."
-                        : peers.size() + " Predrop device(s) found.";
+                        ? "No nearby devices yet. Keep both devices on the same Wi-Fi or hotspot and retry."
+                        : peers.size() + " nearby device(s) found.";
                 if (!isFinishing()) render();
             }
             @Override public void onError(String message) {
