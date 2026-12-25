@@ -5,7 +5,6 @@ import android.net.Uri;
 
 import androidx.documentfile.provider.DocumentFile;
 
-import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -70,13 +69,13 @@ public final class FolderArchiveBuilder {
             if (++entries[0] > MAX_ENTRIES) throw new IOException("Folder contains too many items.");
 
             if (child.isDirectory()) {
-                paths.add(path.substring(prefix.length() - 1) + name, true);
+                paths.add(path, true);
                 ZipEntry entry = new ZipEntry(path + "/");
                 zip.putNextEntry(entry);
                 zip.closeEntry();
                 walk(context, child, path + "/", zip, paths, totalBytes, entries, depth + 1, maxAllowed);
             } else if (child.isFile()) {
-                paths.add(path.substring(prefix.length() - 1) + name, false);
+                paths.add(path, false);
                 ZipEntry entry = new ZipEntry(path);
                 if (child.lastModified() > 0) entry.setTime(child.lastModified());
                 zip.putNextEntry(entry);
