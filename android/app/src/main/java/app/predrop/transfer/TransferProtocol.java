@@ -40,12 +40,16 @@ public final class TransferProtocol {
         public final String sha256;
         public final File savedFile;
         public final Uri savedUri;
+        public final Uri sourceUri;
         private Result(String name, long bytes, String sha256, File file) {
-            this(name, bytes, sha256, file, null);
+            this(name, bytes, sha256, file, null, null);
         }
         private Result(String name, long bytes, String sha256, File file, Uri uri) {
+            this(name, bytes, sha256, file, uri, null);
+        }
+        private Result(String name, long bytes, String sha256, File file, Uri uri, Uri source) {
             this.fileName = name; this.bytes = bytes; this.sha256 = sha256;
-            this.savedFile = file; this.savedUri = uri;
+            this.savedFile = file; this.savedUri = uri; this.sourceUri = source;
         }
     }
 
@@ -114,7 +118,7 @@ public final class TransferProtocol {
                 || !finish.optString("sha256").equals(acknowledgement.optString("sha256"))) {
             throw new IOException("Receiver did not confirm file integrity.");
         }
-        return new Result(name, sent, finish.getString("sha256"), null);
+        return new Result(name, sent, finish.getString("sha256"), null, null, source);
     }
 
     public static Result receiveOne(Context context, AuthenticatedTlsSession session,
