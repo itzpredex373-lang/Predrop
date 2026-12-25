@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private String discoveryStatus = "Discovery has not started.";
     private String currentPage = "Home";
     private LinearLayout content;
+    private ScrollView mainScroll;
     private TransferForegroundService transferService;
     private boolean serviceBound;
 
@@ -120,7 +121,7 @@ public class MainActivity extends Activity {
                             || "Home".equals(currentPage)) render();
                 }
                 @Override public void onTransferProgress(String jobId, app.predrop.transfer.TransferProgress.Snapshot progress) {
-                    if ("Transfers".equals(currentPage)) render();
+                    if ("Transfers".equals(currentPage)) renderPreservingScroll();
                 }
                 @Override public void onTrustRemoved(String deviceId, boolean remoteConfirmed) {
                     Toast.makeText(MainActivity.this,
@@ -286,6 +287,14 @@ public class MainActivity extends Activity {
     }
 
     private void render() {
+        renderAtScrollPosition(0);
+    }
+
+    private void renderPreservingScroll() {
+        renderAtScrollPosition(mainScroll == null ? 0 : mainScroll.getScrollY());
+    }
+
+    private void renderAtScrollPosition(int scrollY) {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(NAVY);
@@ -335,7 +344,9 @@ public class MainActivity extends Activity {
             nav.addView(tab, new LinearLayout.LayoutParams(0, dp(48), 1));
         }
         root.addView(nav);
+        mainScroll = scroll;
         setContentView(scroll);
+        if (scrollY > 0) scroll.post(() -> scroll.scrollTo(0, scrollY));
     }
 
     private void heading(String title, String subtitle) {
