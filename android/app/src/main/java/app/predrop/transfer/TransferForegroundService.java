@@ -580,7 +580,6 @@ public final class TransferForegroundService extends Service {
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
         return builder.setSmallIcon(android.R.drawable.stat_sys_upload)
-                .setSilent(true)
                 .setOnlyAlertOnce(true)
                 .setContentTitle("Predrop")
                 .setContentText(message)
