@@ -54,7 +54,8 @@ This is the implementation contract for the Android-first release. A feature is 
 - Canonicalize and validate every destination path; reject traversal, absolute paths, reserved names, and symlink escapes.
 - Use platform file pickers/SAF and user-selected destinations.
 - Write to an app-controlled temporary file, enforce quotas and free-space checks, verify size and SHA-256, then atomically finalize where supported.
-- Validate archive entry paths before any extraction. Do not auto-extract received archives.
+- Validate generated archive entry paths, reject case-insensitive duplicates and file/directory prefix collisions, and never auto-extract received archives.
+- Authenticated transfer sessions apply a bounded idle-read timeout so stalled trusted peers cannot occupy receive workers indefinitely.
 - Apply per-peer request rate limits, bounded worker queues, maximum concurrent sessions, file-size limits, and bounded memory buffers.
 - Never log file contents, secrets, pairing codes, session tokens, or private paths.
 
@@ -80,7 +81,7 @@ This is the implementation contract for the Android-first release. A feature is 
 
 ## Current implementation status
 
-Implemented Android source modules include encrypted trusted-device storage, installation identity, reciprocal QR pairing, on-device QR generation/scanning, one-time ticket replay protection, mutual certificate-pinned TLS pairing, HMAC challenge-response, trusted-peer TLS reconnection, private-interface-only local service discovery/advertisement, a foreground transfer service with screen-off wake-lock handling, receiver consent notifications, bounded file streaming, SHA-256 verification, temporary-file finalization, cooperative pause/resume/cancel controls, live progress/speed/ETA, persistent transfer history, SAF receive-folder support, bounded folder-to-ZIP packaging, per-peer request limits, stale-file cleanup, and best-effort remote trust revocation with active-session closure.
+Implemented Android source modules include encrypted trusted-device storage, installation identity, reciprocal QR pairing, on-device QR generation/scanning, one-time ticket replay protection, mutual certificate-pinned TLS pairing, HMAC challenge-response, trusted-peer TLS reconnection, private-interface-only local service discovery/advertisement, a foreground transfer service with screen-off wake-lock handling, receiver consent notifications, bounded file streaming, SHA-256 verification, temporary-file finalization, cooperative pause/resume/cancel controls, live progress/speed/ETA, persistent transfer history, SAF receive-folder support, bounded folder-to-ZIP packaging with portable path-collision validation, per-peer request limits, idle-read timeouts, stale-file cleanup, and best-effort remote trust revocation with active-session closure.
 
 Important remaining gaps:
 - Source has not yet been built or run on a real Android device. Unit tests have been added but have not been executed.
