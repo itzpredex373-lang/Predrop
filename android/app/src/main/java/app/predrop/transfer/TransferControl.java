@@ -6,6 +6,7 @@ import java.io.InterruptedIOException;
 public final class TransferControl {
     private boolean paused;
     private boolean cancelled;
+    private Runnable cancelAction;
 
     public synchronized void pause() {
         if (!cancelled) paused = true;
@@ -16,10 +17,24 @@ public final class TransferControl {
         notifyAll();
     }
 
-    public synchronized void cancel() {
-        cancelled = true;
-        paused = false;
-        notifyAll();
+    public void cancel() {
+        Runnable action;
+        synchronized (this) {
+            cancelled = true;
+            paused = false;
+            action = cancelAction;
+            notifyAll();
+        }
+        if (action != null) action.run();
+    }
+
+    public void setCancelAction(Runnable action) {
+        boolean runNow;
+        synchronized (this) {
+            cancelAction = action;
+            runNow = cancelled;
+        }
+        if (runNow && action != null) action.run();
     }
 
     public synchronized boolean isPaused() { return paused; }
