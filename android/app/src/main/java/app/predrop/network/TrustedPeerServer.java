@@ -140,15 +140,26 @@ public final class TrustedPeerServer implements AutoCloseable {
 
     private synchronized boolean registerSession(String peerId, AuthenticatedTlsSession session) {
         if (activeSessionCount.get() >= 8) return false;
-        Set<AuthenticatedTlsSession> sessions = activeSessions.computeIfAbsent(
-                peerId, key -> ConcurrentHashMap.newKeySet());
+        Set<AuthenticatedTlsSession> sessions = activeSessions.get(peerId);
+        if (sessions == null) {
+            Set<AuthenticatedTlsSession> created = Collections.newSetFromMap(
+                    new ConcurrentHashMap<AuthenticatedTlsSession, Boolean>());
+            Set<AuthenticatedTlsSession> existing = activeSessions.putIfAbsent(peerId, created);
+            sessions = existing == null ? created : existing;
+        }
         if (sessions.size() >= 2) return false;
         sessions.add(session);
         activeSessionCount.incrementAndGet();
+        final Set<AuthenticatedTlsSession> registeredSessions = sessions;
         session.setCloseListener(() -> {
-            sessions.remove(session);
-            activeSessionCount.decrementAndGet();
-            if (sessions.isEmpty()) activeSessions.remove(peerId, sessions);
+            synchronized (TrustedPeerServer.this) {
+                registeredSessions.remove(session);
+                activeSessionCount.decrementAndGet();
+                if (registeredSessions.isEmpty()
+                        && activeSessions.get(peerId) == registeredSessions) {
+                    activeSessions.remove(peerId);
+                }
+            }
         });
         return true;
     }
