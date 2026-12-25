@@ -145,6 +145,7 @@ public final class TransferForegroundService extends Service {
         transferWorkers.execute(() -> {
             try (app.predrop.network.AuthenticatedTlsSession session =
                          new TrustedPeerClient(this, trustedStore).connect(host, port, peerId)) {
+                control.setCancelAction(session::close);
                 TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control,
                         (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
                 ServiceListener callback = listener;
@@ -227,6 +228,7 @@ public final class TransferForegroundService extends Service {
         activeControls.put(jobId, control);
         activePeerIds.put(jobId, peer.deviceId);
         progressTrackers.put(jobId, tracker);
+        control.setCancelAction(session::close);
         try (app.predrop.network.AuthenticatedTlsSession active = session) {
             android.net.Uri selectedTree = new ReceiveLocationStore(this).getTreeUri();
             TransferProtocol.Result result;
