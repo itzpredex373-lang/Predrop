@@ -746,7 +746,10 @@ public class MainActivity extends Activity {
         content.addView(action("Save device name", true, () -> {
             try {
                 profile.setDisplayName(deviceNameField.getText().toString());
-                Toast.makeText(this, "Device name saved. Refresh discovery on other devices to see it.",
+                if (serviceBound && transferService != null && transferService.isListening()) {
+                    transferService.refreshAdvertisement();
+                }
+                Toast.makeText(this, "Device name saved. Nearby Predrop devices will see the updated label after discovery refresh.",
                         Toast.LENGTH_LONG).show();
             } catch (Exception e) {
                 showMessage("Could not save device name: " + e.getMessage());
