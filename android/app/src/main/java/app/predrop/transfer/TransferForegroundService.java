@@ -287,7 +287,7 @@ public final class TransferForegroundService extends Service {
                 result = TransferProtocol.receiveOne(
                         this, active, downloads, trustedStore, requests,
                         request -> awaitUserApproval(request), quota, control,
-                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
+                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total), requestRateLimiter);
             }
             ServiceListener callback = listener;
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
