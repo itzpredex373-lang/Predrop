@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        if (discovery != null) discovery.stop();
         if (serviceBound) {
             transferService.setListener(null);
             unbindService(serviceConnection);
