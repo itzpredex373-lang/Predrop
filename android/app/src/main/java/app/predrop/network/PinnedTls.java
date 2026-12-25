@@ -70,20 +70,25 @@ public final class PinnedTls {
                 }
                 X509Certificate leaf = chain[0];
                 leaf.checkValidity();
+                byte[] actual = null;
                 try {
-                    byte[] actual = MessageDigest.getInstance("SHA-256").digest(leaf.getEncoded());
+                    actual = MessageDigest.getInstance("SHA-256").digest(leaf.getEncoded());
                     boolean matched = false;
                     for (app.predrop.security.TrustedDeviceStore.TrustedDevice device : store.listTrustedDevices()) {
                         byte[] expected = store.getCertificatePin(device.deviceId);
-                        if (expected != null && MessageDigest.isEqual(actual, expected)) matched = true;
-                        if (expected != null) Arrays.fill(expected, (byte) 0);
+                        try {
+                            if (expected != null && MessageDigest.isEqual(actual, expected)) matched = true;
+                        } finally {
+                            if (expected != null) Arrays.fill(expected, (byte) 0);
+                        }
                     }
-                    Arrays.fill(actual, (byte) 0);
                     if (!matched) throw new CertificateException("Untrusted Predrop device certificate.");
                 } catch (CertificateException e) {
                     throw e;
                 } catch (Exception e) {
                     throw new CertificateException("Could not check trusted device pins.", e);
+                } finally {
+                    if (actual != null) Arrays.fill(actual, (byte) 0);
                 }
             }
             @Override public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException { verify(chain); }
@@ -167,16 +172,18 @@ public final class PinnedTls {
         }
         X509Certificate leaf = chain[0];
         leaf.checkValidity();
+        byte[] actual = null;
         try {
-            byte[] actual = MessageDigest.getInstance("SHA-256").digest(leaf.getEncoded());
+            actual = MessageDigest.getInstance("SHA-256").digest(leaf.getEncoded());
             if (!MessageDigest.isEqual(actual, expected)) {
                 throw new CertificateException("Peer certificate pin mismatch.");
             }
-            Arrays.fill(actual, (byte) 0);
         } catch (CertificateException e) {
             throw e;
         } catch (Exception e) {
             throw new CertificateException("Could not verify peer certificate pin.", e);
+        } finally {
+            if (actual != null) Arrays.fill(actual, (byte) 0);
         }
     }
 
