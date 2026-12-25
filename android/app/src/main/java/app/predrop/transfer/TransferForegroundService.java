@@ -245,7 +245,8 @@ public final class TransferForegroundService extends Service {
                 long quota = Math.max(0L, Math.min(2L * 1024 * 1024 * 1024, free - 64L * 1024 * 1024));
                 result = TransferProtocol.receiveOne(
                         this, active, downloads, trustedStore, requests,
-                        request -> awaitUserApproval(request), quota, control);
+                        request -> awaitUserApproval(request), quota, control,
+                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
             }
             ServiceListener callback = listener;
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
