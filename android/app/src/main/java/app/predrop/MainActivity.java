@@ -134,10 +134,12 @@ public class MainActivity extends Activity {
                     if ("Transfers".equals(currentPage)) render();
                 }
             });
+            if (!isFinishing()) render();
         }
         @Override public void onServiceDisconnected(ComponentName name) {
             serviceBound = false;
             transferService = null;
+            if (!isFinishing()) render();
         }
     };
 
