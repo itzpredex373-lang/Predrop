@@ -267,7 +267,9 @@ public final class TransferForegroundService extends Service {
                 String transferId = new PendingFileQueue(this).getOrCreateTransferId(source);
                 TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control,
                         (bytes, total) -> reportProgress(jobId, tracker, bytes, total), transferId);
-                new TransferHistoryStore(this).record("SEND", result.fileName, result.bytes, result.sha256);
+                if (!result.duplicate) {
+                    new TransferHistoryStore(this).record("SEND", result.fileName, result.bytes, result.sha256);
+                }
                 boolean queueEntryRemoved = true;
                 try {
                     new PendingFileQueue(this).remove(source);
@@ -427,7 +429,9 @@ public final class TransferForegroundService extends Service {
                         request -> awaitUserApproval(request), quota, control,
                         (bytes, total) -> reportProgress(jobId, tracker, bytes, total), requestRateLimiter);
             }
-            new TransferHistoryStore(this).record("RECEIVE", result.fileName, result.bytes, result.sha256);
+            if (!result.duplicate) {
+                new TransferHistoryStore(this).record("RECEIVE", result.fileName, result.bytes, result.sha256);
+            }
             ServiceListener callback = listener;
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
         } catch (TransferProtocol.RemoteRevocationException e) {
