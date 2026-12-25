@@ -1,0 +1,333 @@
+package app.predrop.pairing;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.util.Enumeration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import app.predrop.network.AuthenticatedTlsSession;
+import app.predrop.network.LocalTlsIdentity;
+import app.predrop.network.PairingTls;
+import app.predrop.security.HandshakeReplayGuard;
+import app.predrop.security.InstallationIdentityStore;
+import app.predrop.security.PairingApprovalCoordinator;
+import app.predrop.security.PairingTicket;
+import app.predrop.security.TrustedDeviceStore;
+
+/** Reciprocal QR pairing: both devices scan, compare a code, authenticate and explicitly approve. */
+public final class PairingActivity extends Activity {
+    private static final int SCAN_QR = 73;
+    private static final int PAIRING_PORT = 45822;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private TextView status;
+    private TextView codeLabel;
+    private ImageView qrImage;
+    private EditText peerIp;
+    private EditText confirmationInput;
+    private Button createButton;
+    private Button scanButton;
+    private Button waitButton;
+    private Button connectButton;
+    private Button trustButton;
+    private Button rejectButton;
+    private PairingTicket localTicket;
+    private PairingTicket peerTicket;
+    private PairingApprovalCoordinator coordinator;
+    private AuthenticatedTlsSession session;
+    private boolean serverRole;
+    private boolean authenticated;
+    private String localId;
+    private String confirmationCode;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        localId = new InstallationIdentityStore(this).getOrCreateId();
+        buildUi();
+        showLocalAddresses();
+    }
+
+    private void buildUi() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.rgb(11, 18, 32));
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(24, 24, 24, 28);
+        scroll.addView(root);
+
+        TextView title = new TextView(this);
+        title.setText("Pair a device");
+        title.setTextSize(30);
+        title.setTextColor(Color.WHITE);
+        title.setTypeface(null, 1);
+        root.addView(title);
+
+        status = new TextView(this);
+        status.setText("Create a QR on one device, scan it on the other, then scan the reciprocal QR.");
+        status.setTextColor(Color.LTGRAY);
+        status.setTextSize(14);
+        root.addView(status);
+
+        createButton = button("Create my pairing QR", () -> createInitialTicket());
+        root.addView(createButton);
+        scanButton = button("Scan partner QR", () -> startActivityForResult(
+                new Intent(this, QrScanActivity.class), SCAN_QR));
+        root.addView(scanButton);
+
+        qrImage = new ImageView(this);
+        qrImage.setAdjustViewBounds(true);
+        qrImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams qrParams = new LinearLayout.LayoutParams(-1, dp(280));
+        qrParams.topMargin = dp(12);
+        root.addView(qrImage, qrParams);
+
+        codeLabel = new TextView(this);
+        codeLabel.setTextColor(Color.rgb(116, 224, 189));
+        codeLabel.setTextSize(22);
+        codeLabel.setGravity(Gravity.CENTER);
+        root.addView(codeLabel);
+
+        peerIp = new EditText(this);
+        peerIp.setSingleLine(true);
+        peerIp.setHint("Partner IP address (for Connect)");
+        peerIp.setTextColor(Color.WHITE);
+        peerIp.setHintTextColor(Color.GRAY);
+        root.addView(peerIp);
+
+        waitButton = button("Wait for partner connection", () -> waitForPartner());
+        root.addView(waitButton);
+        connectButton = button("Connect to partner", () -> connectToPartner());
+        root.addView(connectButton);
+
+        confirmationInput = new EditText(this);
+        confirmationInput.setSingleLine(true);
+        confirmationInput.setHint("Enter the 8-character code shown on both devices");
+        confirmationInput.setTextColor(Color.WHITE);
+        confirmationInput.setHintTextColor(Color.GRAY);
+        root.addView(confirmationInput);
+
+        trustButton = button("I verified the code — Trust device", () -> approveAndTrust());
+        root.addView(trustButton);
+        rejectButton = button("Reject pairing", () -> rejectPairing());
+        root.addView(rejectButton);
+        trustButton.setEnabled(false);
+        rejectButton.setEnabled(false);
+        waitButton.setEnabled(false);
+        connectButton.setEnabled(false);
+        setContentView(scroll);
+    }
+
+    private Button button(String title, Runnable action) {
+        Button b = new Button(this);
+        b.setText(title);
+        b.setAllCaps(false);
+        b.setOnClickListener(v -> action.run());
+        return b;
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void createInitialTicket() {
+        try {
+            byte[] pin = new LocalTlsIdentity(this).certificatePin();
+            localTicket = PairingTicket.create(localId, android.os.Build.MODEL,
+                    System.currentTimeMillis(), pin);
+            showTicket(localTicket, "Let the other device scan this QR. It will display a reciprocal QR for you to scan.");
+            serverRole = false;
+            createButton.setEnabled(false);
+        } catch (Exception e) {
+            showError("Could not create pairing QR: " + e.getMessage());
+        }
+    }
+
+    private void showTicket(PairingTicket ticket, String message) throws Exception {
+        qrImage.setImageBitmap(QrCodeGenerator.create(ticket.encode(), 760));
+        confirmationCode = ticket.confirmationCode();
+        codeLabel.setText("Confirmation code: " + confirmationCode);
+        status.setText(message);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != SCAN_QR || resultCode != RESULT_OK || data == null) return;
+        String value = data.getStringExtra(QrScanActivity.EXTRA_QR_VALUE);
+        try {
+            PairingTicket scanned = PairingTicket.decode(value, System.currentTimeMillis());
+            if (localId.equals(scanned.deviceId)) throw new SecurityException("This is your own device QR.");
+            if (localTicket == null) {
+                byte[] localPin = new LocalTlsIdentity(this).certificatePin();
+                localTicket = PairingTicket.createReciprocal(localId, android.os.Build.MODEL,
+                        System.currentTimeMillis(), scanned, localPin);
+                peerTicket = scanned;
+                serverRole = true;
+                showTicket(localTicket, "Reciprocal QR created. Ask the first device to scan this QR. Then wait for its connection.");
+                waitButton.setEnabled(true);
+                createButton.setEnabled(false);
+            } else {
+                peerTicket = scanned;
+                serverRole = false;
+                coordinator = new PairingApprovalCoordinator(peerTicket, System.currentTimeMillis());
+                confirmationCode = peerTicket.confirmationCode();
+                codeLabel.setText("Confirmation code: " + confirmationCode);
+                qrImage.setImageBitmap(null);
+                status.setText("Reciprocal QR scanned. Enter the partner's local IP and connect. Both devices must show the same code.");
+                connectButton.setEnabled(true);
+                createButton.setEnabled(false);
+            }
+        } catch (Exception e) {
+            showError("Pairing QR rejected: " + e.getMessage());
+        }
+    }
+
+    private void waitForPartner() {
+        if (!serverRole || peerTicket == null) return;
+        waitButton.setEnabled(false);
+        status.setText("Waiting for the first device to connect on port " + PAIRING_PORT + "…");
+        worker.execute(() -> {
+            try {
+                InetAddress address = firstLocalAddress();
+                AuthenticatedTlsSession established = PairingTls.acceptOne(
+                        this, localId, address, PAIRING_PORT, peerTicket, new HandshakeReplayGuard());
+                runOnUiThread(() -> onAuthenticated(established));
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    waitButton.setEnabled(true);
+                    showError("Pairing connection failed: " + e.getMessage());
+                });
+            }
+        });
+    }
+
+    private void connectToPartner() {
+        if (serverRole || peerTicket == null) return;
+        String host = peerIp.getText().toString().trim();
+        if (host.isEmpty()) { showError("Enter the partner's local IP address."); return; }
+        connectButton.setEnabled(false);
+        status.setText("Connecting securely to partner…");
+        worker.execute(() -> {
+            try {
+                AuthenticatedTlsSession established = PairingTls.connect(
+                        this, localId, host, PAIRING_PORT, peerTicket, new HandshakeReplayGuard());
+                runOnUiThread(() -> onAuthenticated(established));
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    connectButton.setEnabled(true);
+                    showError("Pairing connection failed: " + e.getMessage());
+                });
+            }
+        });
+    }
+
+    private void onAuthenticated(AuthenticatedTlsSession established) {
+        session = established;
+        try {
+            coordinator = new PairingApprovalCoordinator(peerTicket, System.currentTimeMillis());
+            coordinator.peerConfirmed(System.currentTimeMillis());
+            authenticated = true;
+            trustButton.setEnabled(true);
+            rejectButton.setEnabled(true);
+            waitButton.setEnabled(false);
+            connectButton.setEnabled(false);
+            status.setText("Secure peer authentication succeeded. Compare the code on both screens, then enter it below to approve.");
+        } catch (Exception e) {
+            established.close();
+            showError("Could not complete pairing authentication: " + e.getMessage());
+        }
+    }
+
+    private void approveAndTrust() {
+        if (!authenticated || session == null || coordinator == null) return;
+        String supplied = confirmationInput.getText().toString().trim();
+        try {
+            coordinator.approveLocally(supplied, System.currentTimeMillis());
+        } catch (Exception e) {
+            showError(e.getMessage());
+            return;
+        }
+        trustButton.setEnabled(false);
+        rejectButton.setEnabled(false);
+        status.setText("Waiting for the other device's explicit approval…");
+        worker.execute(() -> {
+            try {
+                boolean bothApproved = PairingApprovalExchange.exchange(session, supplied, true);
+                if (!bothApproved) throw new SecurityException("The other device rejected pairing.");
+                coordinator.peerApprovalReceived(System.currentTimeMillis());
+                coordinator.commitTrust(new TrustedDeviceStore(this), System.currentTimeMillis());
+                runOnUiThread(() -> {
+                    status.setText("Device trusted. Future reconnects can use secure credentials.");
+                    Toast.makeText(this, "Predrop device paired and trusted.", Toast.LENGTH_LONG).show();
+                    session.close();
+                    session = null;
+                    finish();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> showError("Pairing was not saved: " + e.getMessage()));
+                if (session != null) session.close();
+            }
+        });
+    }
+
+    private void rejectPairing() {
+        if (session != null && authenticated) {
+            String code = confirmationInput.getText().toString().trim();
+            worker.execute(() -> {
+                try { PairingApprovalExchange.exchange(session, code, false); }
+                catch (Exception ignored) { }
+                session.close();
+                runOnUiThread(this::finish);
+            });
+        } else {
+            if (coordinator != null) coordinator.reject();
+            finish();
+        }
+    }
+
+    private void showLocalAddresses() {
+        try {
+            status.append("\nLocal address: " + firstLocalAddress().getHostAddress()
+                    + ":" + PAIRING_PORT);
+        } catch (Exception ignored) { }
+    }
+
+    private InetAddress firstLocalAddress() throws Exception {
+        Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+        if (interfaces == null) throw new IllegalStateException("No network interface.");
+        while (interfaces.hasMoreElements()) {
+            NetworkInterface network = interfaces.nextElement();
+            if (!network.isUp() || network.isLoopback() || network.isVirtual()) continue;
+            Enumeration<InetAddress> addresses = network.getInetAddresses();
+            while (addresses.hasMoreElements()) {
+                InetAddress address = addresses.nextElement();
+                if (!address.isLoopbackAddress() && !address.isAnyLocalAddress()
+                        && !address.isMulticastAddress() && !address.isLinkLocalAddress()) return address;
+            }
+        }
+        throw new IllegalStateException("Connect both devices to the same reachable Wi-Fi or hotspot.");
+    }
+
+    private void showError(String message) {
+        status.setText(message == null ? "Pairing failed." : message);
+        Toast.makeText(this, message == null ? "Pairing failed." : message, Toast.LENGTH_LONG).show();
+    }
+
+    @Override protected void onDestroy() {
+        if (session != null) session.close();
+        worker.shutdownNow();
+        super.onDestroy();
+    }
+}
