@@ -148,6 +148,8 @@ public final class TransferForegroundService extends Service {
                 control.setCancelAction(session::close);
                 TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control,
                         (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
+                new PendingFileQueue(this).remove(source);
+                deleteImportedShare(source);
                 ServiceListener callback = listener;
                 if (callback != null) main.post(() -> callback.onTransferCompleted(result, false));
             } catch (Exception e) {
@@ -159,6 +161,16 @@ public final class TransferForegroundService extends Service {
             }
         });
         return jobId;
+    }
+
+    private void deleteImportedShare(android.net.Uri source) {
+        if (source == null || !"file".equals(source.getScheme()) || source.getPath() == null) return;
+        try {
+            File inbox = new File(getFilesDir(), "shared_inbox");
+            String prefix = inbox.getCanonicalPath() + File.separator;
+            File file = new File(source.getPath()).getCanonicalFile();
+            if (file.getPath().startsWith(prefix)) file.delete();
+        } catch (Exception ignored) { }
     }
 
     public java.util.List<String> getActiveTransferIds() {
