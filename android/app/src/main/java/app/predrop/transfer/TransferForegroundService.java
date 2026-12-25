@@ -461,8 +461,10 @@ public final class TransferForegroundService extends Service {
     private boolean awaitUserApproval(IncomingTransferRequests.Request request) throws InterruptedException {
         PendingApproval pending = new PendingApproval(request.requestId);
         pendingApprovals.put(request.requestId, pending);
-        showApprovalNotification(request);
         ServiceListener callback = listener;
+        // While Predrop is open, the in-app approval dialog is enough.
+        // Avoid posting a duplicate system notification for the same request.
+        if (callback == null) showApprovalNotification(request);
         if (callback != null) {
             main.post(() -> {
                 ServiceListener current = listener;
