@@ -129,7 +129,7 @@ public final class TransferProtocol {
             }
             JSONObject acknowledgement = new JSONObject();
             acknowledgement.put("type", "trust-revoked");
-            acknowledgement.put("targetDeviceId", session.getPeerDeviceId());
+            acknowledgement.put("targetDeviceId", session.getLocalDeviceId());
             sendControl(session, acknowledgement);
             throw new RemoteRevocationException();
         }
