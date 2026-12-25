@@ -16,7 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import app.predrop.security.TrustedDeviceStore;
+import app.predrop.security.TrustedDeviceStore;\nimport app.predrop.network.DeviceDiscovery;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
     private final List<Uri> queuedUris = new ArrayList<>();
     private LinearLayout content;
     private TrustedDeviceStore trustedStore;
-    private String currentPage = "Home";
+    private String currentPage = "Home";\n    private DeviceDiscovery discovery;\n    private List<DeviceDiscovery.Peer> discoveredPeers = new ArrayList<>();\n    private String discoveryStatus = "Discovery has not started.";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
         gap(content, 10);
         content.addView(label("1. Connect both devices to the same reachable local network.\n\n2. Pair and approve the other Predrop device.\n\n3. Select files and approve the incoming transfer.", 14, WHITE, false));
         gap(content, 20);
-        content.addView(label("Network discovery and transfer engine are still being implemented.", 12, MUTED, false));
+        gap(content, 18);\n        content.addView(action("Find Predrop devices", false, this::startDiscovery), params(-2));\n        gap(content, 8);\n        content.addView(label(discoveryStatus, 12, MUTED, false));\n        for (DeviceDiscovery.Peer peer : discoveredPeers) {\n            gap(content, 8);\n            content.addView(label(peer.name + "  •  " + peer.host + ":" + peer.port, 13, WHITE, false));\n        }\n        gap(content, 10);\n        content.addView(label("Discovery finds Predrop advertisements only. Pairing and the secure transfer server are still being implemented.", 12, MUTED, false));
     }
 
     private void renderSend() {
@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
     }
 
     private void renderDevices() {
-        heading("Your devices", "Only Predrop devices will appear here after discovery is connected.");
+        heading("Your devices", "Predrop devices discovered on your local network.");\n        content.addView(action("Refresh nearby devices", true, this::startDiscovery), params(-2));\n        gap(content, 12);\n        content.addView(label(discoveryStatus, 12, MUTED, false));\n        for (DeviceDiscovery.Peer peer : discoveredPeers) {\n            gap(content, 8);\n            content.addView(label(peer.name + "\\n" + peer.host + ":" + peer.port, 14, WHITE, true));\n        }\n        gap(content, 18);
         content.addView(label("TRUSTED DEVICES", 11, MINT, true));
         gap(content, 10);
         try {
@@ -293,7 +293,7 @@ public class MainActivity extends Activity {
         return name == null ? "Selected file" : name;
     }
 
-    private void showMessage(String message) {
+    private void startDiscovery() {\n        discoveryStatus = "Searching for Predrop devices…";\n        discoveredPeers.clear();\n        render();\n        discovery.start(new DeviceDiscovery.Listener() {\n            @Override public void onDevicesChanged(List<DeviceDiscovery.Peer> peers) {\n                discoveredPeers = new ArrayList<>(peers);\n                discoveryStatus = peers.isEmpty() ? "No Predrop devices found yet." : peers.size() + " Predrop device(s) found.";\n                if (!isFinishing()) render();\n            }\n            @Override public void onError(String message) {\n                discoveryStatus = message;\n                if (!isFinishing()) render();\n            }\n        });\n    }\n\n    @Override protected void onDestroy() {\n        if (discovery != null) discovery.stop();\n        super.onDestroy();\n    }\n\n    private void showMessage(String message) {
         new android.app.AlertDialog.Builder(this).setTitle("Predrop").setMessage(message)
                 .setPositiveButton("OK", null).show();
     }
