@@ -105,6 +105,9 @@ public class MainActivity extends Activity {
                             Toast.LENGTH_LONG).show();
                     if ("Transfers".equals(currentPage)) render();
                 }
+                @Override public void onTransferProgress(String jobId, app.predrop.transfer.TransferProgress.Snapshot progress) {
+                    if ("Transfers".equals(currentPage)) render();
+                }
                 @Override public void onTrustRemoved(String deviceId, boolean remoteConfirmed) {
                     Toast.makeText(MainActivity.this,
                             remoteConfirmed ? "Trust removed on both devices." :
@@ -327,22 +330,53 @@ public class MainActivity extends Activity {
     }
 
     private void renderTransfers() {
-        heading("Transfers", "Pause or cancel active transfers.");
+        heading("Transfers", "Live progress, speed, pause and cancel.");
         List<String> active = serviceBound && transferService != null
                 ? transferService.getActiveTransferIds() : new ArrayList<>();
+        java.util.Map<String, app.predrop.transfer.TransferProgress.Snapshot> snapshots =
+                serviceBound && transferService != null
+                        ? transferService.getActiveTransferProgress() : new java.util.HashMap<>();
         if (active.isEmpty()) {
             card(content, label("No active transfers", 17, WHITE, true));
         } else {
             for (String jobId : active) {
                 LinearLayout item = column();
                 item.addView(label("Transfer " + jobId.substring(0, 8), 15, WHITE, true));
+                app.predrop.transfer.TransferProgress.Snapshot progress = snapshots.get(jobId);
+                if (progress != null) {
+                    item.addView(label(progress.percent + "%  •  " + formatBytes(progress.bytesTransferred)
+                            + " / " + formatBytes(progress.totalBytes), 13, WHITE, false));
+                    item.addView(label(formatBytes(progress.bytesPerSecond) + "/s  •  ETA "
+                            + formatEta(progress.etaSeconds), 12, MUTED, false));
+                    android.widget.ProgressBar bar = new android.widget.ProgressBar(
+                            this, null, android.R.attr.progressBarStyleHorizontal);
+                    bar.setMax(100);
+                    bar.setProgress(progress.percent);
+                    item.addView(bar, params(dp(8)));
+                }
                 item.addView(action("Pause", false, () -> transferService.pauseTransfer(jobId)));
                 item.addView(action("Resume", false, () -> transferService.resumeTransfer(jobId)));
                 item.addView(action("Cancel", false, () -> transferService.cancelTransfer(jobId)));
                 card(content, item);
             }
         }
-        content.addView(label("Transfers stream in bounded chunks and verify SHA-256 before saving. Resume after a connection drop is not implemented yet.", 12, MUTED, false));
+        content.addView(label("Files are streamed in bounded chunks and SHA-256 is checked before finalization. Resume after a connection drop is still pending.", 12, MUTED, false));
+    }
+
+    private String formatBytes(long value) {
+        if (value < 1024) return value + " B";
+        double amount = value;
+        String[] units = {"B", "KB", "MB", "GB", "TB"};
+        int index = 0;
+        while (amount >= 1024 && index < units.length - 1) { amount /= 1024; index++; }
+        return String.format(java.util.Locale.ROOT, "%.1f %s", amount, units[index]);
+    }
+
+    private String formatEta(long seconds) {
+        if (seconds <= 0) return "calculating";
+        if (seconds < 60) return seconds + "s";
+        if (seconds < 3600) return (seconds / 60) + "m " + (seconds % 60) + "s";
+        return (seconds / 3600) + "h " + ((seconds % 3600) / 60) + "m";
     }
 
     private void renderDevices() {
