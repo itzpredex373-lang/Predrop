@@ -1083,7 +1083,7 @@ public class MainActivity extends Activity {
             report.append(entry.direction).append(" | ").append(entry.fileName)
                     .append(" | ").append(formatBytes(entry.bytes)).append(" | ")
                     .append(new java.util.Date(entry.timestamp)).append(" | SHA-256 ")
-                    .append(entry.sha256).append('\\n');
+                    .append(entry.sha256).append('\n');
         }
         Intent share = new Intent(Intent.ACTION_SEND);
         share.setType("text/plain");
