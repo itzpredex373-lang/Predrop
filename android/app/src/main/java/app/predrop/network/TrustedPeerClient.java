@@ -28,23 +28,25 @@ public final class TrustedPeerClient {
             throw new SecurityException("Pair this device before connecting.");
         }
         byte[] peerSecret = trustedStore.getPeerSecret(peerDeviceId);
-        byte[] peerPin = trustedStore.getCertificatePin(peerDeviceId);
-        if (peerSecret == null || peerPin == null) {
-            throw new SecurityException("Trusted device is missing secure TLS credentials. Pair again.");
-        }
-        localIdentity.ensureCreated();
-        SSLContext tls = PinnedTls.createContext(localIdentity.keyManagers(), peerPin);
-        SSLSocket socket = PinnedTls.connect(tls, host, port);
-        String localId = new InstallationIdentityStore(context).getOrCreateId();
+        byte[] peerPin = null;
+        SSLSocket socket = null;
         try {
+            peerPin = trustedStore.getCertificatePin(peerDeviceId);
+            if (peerSecret == null || peerPin == null) {
+                throw new SecurityException("Trusted device is missing secure TLS credentials. Pair again.");
+            }
+            localIdentity.ensureCreated();
+            SSLContext tls = PinnedTls.createContext(localIdentity.keyManagers(), peerPin);
+            socket = PinnedTls.connect(tls, host, port);
+            String localId = new InstallationIdentityStore(context).getOrCreateId();
             return AuthenticatedTlsSession.asClient(
                     socket, localId, peerDeviceId, peerSecret, replayGuard);
         } catch (Exception e) {
-            try { socket.close(); } catch (Exception ignored) { }
+            if (socket != null) try { socket.close(); } catch (Exception ignored) { }
             throw e;
         } finally {
-            java.util.Arrays.fill(peerSecret, (byte) 0);
-            java.util.Arrays.fill(peerPin, (byte) 0);
+            if (peerSecret != null) java.util.Arrays.fill(peerSecret, (byte) 0);
+            if (peerPin != null) java.util.Arrays.fill(peerPin, (byte) 0);
         }
     }
 }
