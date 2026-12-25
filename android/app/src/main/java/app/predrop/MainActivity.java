@@ -309,7 +309,9 @@ public class MainActivity extends Activity {
             content.addView(row, params(-2));
         }
         gap(content, 16);
-        content.addView(label("Sending is disabled until pairing and authenticated transfer are implemented.", 12, MUTED, false));
+        content.addView(label("Choose a discovered trusted device to send. The receiver must approve unless Auto Accept is enabled for that trusted device.", 12, MUTED, false));
+        gap(content, 10);
+        content.addView(action("Find devices", false, () -> navigate("Devices")), params(-2));
     }
 
     private void renderTransfers() {
@@ -335,7 +337,7 @@ public class MainActivity extends Activity {
         try {
             List<TrustedDeviceStore.TrustedDevice> devices = trustedStore.listTrustedDevices();
             if (devices.isEmpty()) {
-                content.addView(label("No trusted devices yet. Pairing is not connected yet.", 13, MUTED, false));
+                content.addView(label("No trusted devices yet. Use Pair a new device to create and scan reciprocal QR codes.", 13, MUTED, false));
             }
             for (TrustedDeviceStore.TrustedDevice device : devices) {
                 LinearLayout item = column();
@@ -385,8 +387,8 @@ public class MainActivity extends Activity {
             if (trusted) {
                 item.addView(action("Send queued files", false, () -> sendQueuedFiles(peer)));
             } else {
-                item.addView(action("Pairing required", false,
-                        () -> showMessage("This device is not trusted yet. Secure QR pairing UI is the next integration step.")));
+                item.addView(action("Pair this device", false,
+                        () -> startActivity(new Intent(this, PairingActivity.class))));
             }
             card(content, item);
         }
