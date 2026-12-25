@@ -9,6 +9,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add native Home, Send, Transfers, Devices, and Settings screens.
 - [x] Add Android ACTION_SEND and ACTION_SEND_MULTIPLE intake.
 - [x] Add SAF multi-file selection and a persistent send queue.
+- [x] Add SAF folder selection packaged as a bounded ZIP archive (never auto-extracted).
 - [x] Add private app storage import for temporary share-sheet grants.
 
 ## Phase 2 — Android pairing and authenticated networking
