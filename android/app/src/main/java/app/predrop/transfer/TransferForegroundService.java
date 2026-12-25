@@ -176,7 +176,7 @@ public final class TransferForegroundService extends Service {
         updateNotification("Predrop receiving is paused");
     }
 
-    public String sendFile(String host, int port, String peerId,
+    public synchronized String sendFile(String host, int port, String peerId,
                            android.net.Uri source, String fileName) {
         if (host == null || peerId == null || source == null || fileName == null
                 || port < 1 || port > 65535) {
@@ -383,7 +383,7 @@ public final class TransferForegroundService extends Service {
         foregroundStarted = true;
     }
 
-    private void stopForegroundWhenIdle() {
+    private synchronized void stopForegroundWhenIdle() {
         if (stopWhenIdle && activeControls.isEmpty()) {
             stopForeground(true);
             foregroundStarted = false;
