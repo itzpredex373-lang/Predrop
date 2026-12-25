@@ -1,0 +1,179 @@
+package app.predrop.network;
+
+import android.content.Context;
+
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
+
+import app.predrop.security.HandshakeReplayGuard;
+import app.predrop.security.TrustedDeviceStore;
+
+/**
+ * Local-interface-only mutual TLS server. It accepts connections only from certificates
+ * already pinned to trusted devices, then verifies a fresh HMAC session proof.
+ */
+public final class TrustedPeerServer implements AutoCloseable {
+    public static final int DEFAULT_PORT = 45821;
+
+    public interface Listener {
+        void onAuthenticatedSession(TrustedDeviceStore.TrustedDevice peer,
+                                    AuthenticatedTlsSession session);
+        void onRejectedConnection(String reason);
+        void onServerError(String reason);
+    }
+
+    private final Context context;
+    private final TrustedDeviceStore trustedStore;
+    private final LocalTlsIdentity localIdentity;
+    private final HandshakeReplayGuard replayGuard = new HandshakeReplayGuard();
+    private final AtomicBoolean running = new AtomicBoolean(false);
+    private final List<SSLServerSocket> servers = Collections.synchronizedList(new ArrayList<>());
+    private final ExecutorService workers = Executors.newFixedThreadPool(4);
+    private Listener listener;
+
+    public TrustedPeerServer(Context context, TrustedDeviceStore store) {
+        this.context = context.getApplicationContext();
+        this.trustedStore = store;
+        this.localIdentity = new LocalTlsIdentity(this.context);
+    }
+
+    public synchronized void start(int port, Listener callback) throws Exception {
+        if (running.get()) return;
+        if (port < 1024 || port > 65535) throw new IllegalArgumentException("Invalid Predrop port.");
+        if (callback == null) throw new IllegalArgumentException("Listener is required.");
+        listener = callback;
+        localIdentity.ensureCreated();
+        SSLContext tls = PinnedTls.createTrustedPeersServerContext(
+                localIdentity.keyManagers(), trustedStore);
+
+        List<InetAddress> addresses = localAddresses();
+        if (addresses.isEmpty()) throw new IllegalStateException("No active local network interface is available.");
+
+        running.set(true);
+        int bound = 0;
+        for (InetAddress address : addresses) {
+            SSLServerSocket server = null;
+            try {
+                server = (SSLServerSocket) tls.getServerSocketFactory().createServerSocket();
+                server.setReuseAddress(true);
+                server.bind(new java.net.InetSocketAddress(address, port), 16);
+                PinnedTls.configureServerSocket(server);
+                servers.add(server);
+                final SSLServerSocket boundServer = server;
+                workers.execute(() -> acceptLoop(boundServer));
+                bound++;
+            } catch (Exception e) {
+                if (server != null) try { server.close(); } catch (Exception ignored) { }
+            }
+        }
+        if (bound == 0) {
+            running.set(false);
+            throw new IllegalStateException("Predrop could not bind to any local network interface.");
+        }
+    }
+
+    public boolean isRunning() { return running.get(); }
+
+    private void acceptLoop(SSLServerSocket server) {
+        while (running.get() && !server.isClosed()) {
+            SSLSocket socket = null;
+            try {
+                socket = (SSLSocket) server.accept();
+                socket.setSoTimeout(10_000);
+                PinnedTls.configureServerSocket(socket);
+                socket.startHandshake();
+                String peerId = identifyPeer(socket);
+                if (peerId == null) throw new SecurityException("Peer certificate is not trusted.");
+                byte[] secret = trustedStore.getPeerSecret(peerId);
+                if (secret == null) throw new SecurityException("Trusted peer credential is unavailable.");
+                AuthenticatedTlsSession session = AuthenticatedTlsSession.asServer(
+                        socket, localInstallationId(), peerId, secret, replayGuard);
+                TrustedDeviceStore.TrustedDevice peer = findPeer(peerId);
+                if (peer == null) {
+                    session.close();
+                    throw new SecurityException("Trusted peer record was removed.");
+                }
+                socket = null; // Ownership moves to AuthenticatedTlsSession.
+                listener.onAuthenticatedSession(peer, session);
+            } catch (java.net.SocketException e) {
+                if (running.get()) listener.onRejectedConnection("Connection closed: " + e.getMessage());
+            } catch (Exception e) {
+                if (socket != null) try { socket.close(); } catch (Exception ignored) { }
+                listener.onRejectedConnection(e.getMessage() == null ? "Connection rejected." : e.getMessage());
+            }
+        }
+    }
+
+    private String identifyPeer(SSLSocket socket) throws Exception {
+        java.security.cert.Certificate[] chain = socket.getSession().getPeerCertificates();
+        if (chain.length == 0 || !(chain[0] instanceof X509Certificate)) return null;
+        byte[] actual = PinnedTls.certificatePin((X509Certificate) chain[0]);
+        try {
+            for (TrustedDeviceStore.TrustedDevice peer : trustedStore.listTrustedDevices()) {
+                byte[] expected = trustedStore.getCertificatePin(peer.deviceId);
+                if (expected != null) {
+                    boolean match = java.security.MessageDigest.isEqual(actual, expected);
+                    java.util.Arrays.fill(expected, (byte) 0);
+                    if (match) return peer.deviceId;
+                }
+            }
+            return null;
+        } finally {
+            java.util.Arrays.fill(actual, (byte) 0);
+        }
+    }
+
+    private TrustedDeviceStore.TrustedDevice findPeer(String id) {
+        for (TrustedDeviceStore.TrustedDevice peer : trustedStore.listTrustedDevices()) {
+            if (peer.deviceId.equals(id)) return peer;
+        }
+        return null;
+    }
+
+    private String localInstallationId() {
+        return new app.predrop.security.InstallationIdentityStore(context).getOrCreateId();
+    }
+
+    private static List<InetAddress> localAddresses() throws Exception {
+        List<InetAddress> result = new ArrayList<>();
+        Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+        if (interfaces == null) return result;
+        while (interfaces.hasMoreElements()) {
+            NetworkInterface network = interfaces.nextElement();
+            try {
+                if (!network.isUp() || network.isLoopback() || network.isVirtual()) continue;
+                Enumeration<InetAddress> addresses = network.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    InetAddress address = addresses.nextElement();
+                    if (address.isAnyLocalAddress() || address.isLoopbackAddress()
+                            || address.isMulticastAddress()) continue;
+                    if (!result.contains(address)) result.add(address);
+                }
+            } catch (Exception ignored) { }
+        }
+        return result;
+    }
+
+    @Override public synchronized void close() {
+        running.set(false);
+        synchronized (servers) {
+            for (ServerSocket server : servers) try { server.close(); } catch (Exception ignored) { }
+            servers.clear();
+        }
+        workers.shutdownNow();
+    }
+}
