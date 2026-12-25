@@ -129,7 +129,8 @@ public class MainActivity extends Activity {
                         queuedUris.remove(result.sourceUri);
                     }
                     Toast.makeText(MainActivity.this,
-                            (incoming ? "Received " : "Sent ") + result.fileName,
+                            (result.duplicate ? "Already received on this device: "
+                                    : (incoming ? "Received " : "Sent ")) + result.fileName,
                             Toast.LENGTH_LONG).show();
                     if ("Transfers".equals(currentPage) || "Send".equals(currentPage)
                             || "Home".equals(currentPage)) render();
