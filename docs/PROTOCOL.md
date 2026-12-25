@@ -34,7 +34,8 @@ A QR ticket temporarily carries a one-time pairing secret. It is not a permanent
 - File bytes are streamed in bounded chunks over the authenticated TLS connection.
 - SHA-256 is calculated while receiving. The receiver writes to a temporary sibling file, verifies the declared size and final digest, and only then finalizes the file.
 - Truncated, oversized, malformed, or hash-mismatched transfers must not be finalized.
-- Pause/resume/cancel controls are cooperative at chunk boundaries. Resume after connection loss is not yet implemented.
+- Authenticated data sessions enforce a bounded idle-read timeout; a stalled connection fails and the sender can retry from the beginning.
+- Pause/resume/cancel controls are cooperative at chunk boundaries. Resume after connection loss is not yet implemented; retry currently restarts the file from byte zero.
 
 ## Discovery and local networking
 - Android advertises the Predrop service type _predrop._tcp. through local network service discovery.
