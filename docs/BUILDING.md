@@ -37,4 +37,4 @@ The Windows directory currently contains only an early desktop shell. A function
 
 ## Verification
 
-A successful Gradle build alone is not release approval. The Android release gate also requires unit tests, static analysis, dependency/license review, security checks, transfer benchmarks, and real-device testing for pairing, reconnect, file transfer, cancellation, Auto Accept, and trust revocation.
+A successful Gradle build alone is not release approval. The manual workflow runs unit tests and Android lint before packaging. The Android release gate also requires dependency/license and vulnerability review, security checks, transfer benchmarks, and real-device testing for pairing, reconnect, file transfer, cancellation, Auto Accept, and trust revocation. No Gradle wrapper is committed yet; the documented local command requires Gradle 8.7 installed, or use the manual GitHub Actions workflow after the release gate.
