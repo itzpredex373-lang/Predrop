@@ -12,8 +12,8 @@ public final class SafeDestination {
         SafeFileName.validate(requestedName);
         File canonicalRoot = root.getCanonicalFile();
         File candidate = new File(canonicalRoot, requestedName).getCanonicalFile();
-        String prefix = canonicalRoot.getPath() + File.separator;
-        if (!candidate.getPath().startsWith(prefix)) {
+        File candidateParent = candidate.getParentFile();
+        if (candidateParent == null || !candidateParent.equals(canonicalRoot)) {
             throw new IOException("Destination escaped the selected folder.");
         }
         if (candidate.exists()) throw new IOException("A file with this name already exists.");
