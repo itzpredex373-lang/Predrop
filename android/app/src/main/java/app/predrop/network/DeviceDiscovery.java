@@ -96,7 +96,7 @@ public final class DeviceDiscovery {
             @Override public void onDiscoveryStopped(String type) { }
         };
         try { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery); }
-        catch (RuntimeException e) { running = false; notifyError(listener, "Discovery failed: " + e.getMessage()); }
+        catch (RuntimeException e) { notifyError(listener, "Discovery failed: " + e.getMessage()); stop(); }
     }
 
     public synchronized void stop() {
