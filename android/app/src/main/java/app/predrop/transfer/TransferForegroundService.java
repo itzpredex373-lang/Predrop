@@ -373,6 +373,8 @@ public final class TransferForegroundService extends Service {
         intent.setAction(ACTION_TRANSFER_ONLY);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent);
         else startService(intent);
+        // Prevent repeated start requests when several files are queued in one UI action.
+        foregroundStarted = true;
     }
 
     private void stopForegroundWhenIdle() {
