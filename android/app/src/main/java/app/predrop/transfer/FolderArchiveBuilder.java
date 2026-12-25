@@ -99,11 +99,6 @@ public final class FolderArchiveBuilder {
     }
 
     private static String safeSegment(String value) throws IOException {
-        if (value == null || value.trim().isEmpty() || value.equals(".") || value.equals("..")
-                || value.length() > 255 || value.contains("/") || value.contains("\\")
-                || value.matches(".*[\\p{Cntrl}].*")) {
-            throw new IOException("Folder contains an unsafe file or directory name.");
-        }
-        return value;
+        return SafeFileName.validate(value);
     }
 }
