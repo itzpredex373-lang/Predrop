@@ -264,8 +264,9 @@ public final class TransferForegroundService extends Service {
                 try (app.predrop.network.AuthenticatedTlsSession session =
                          new TrustedPeerClient(this, trustedStore).connect(host, port, peerId)) {
                 control.setCancelAction(session::close);
+                String transferId = new PendingFileQueue(this).getOrCreateTransferId(source);
                 TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control,
-                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
+                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total), transferId);
                 new TransferHistoryStore(this).record("SEND", result.fileName, result.bytes, result.sha256);
                 boolean queueEntryRemoved = true;
                 try {
