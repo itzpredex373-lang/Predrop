@@ -44,6 +44,7 @@ public final class TransferForegroundService extends Service {
     public interface ServiceListener {
         void onIncomingRequest(IncomingTransferRequests.Request request, ApprovalDecision decision);
         void onTransferCompleted(TransferProtocol.Result result, boolean incoming);
+        void onTrustRemoved(String deviceId, boolean remoteConfirmed);
         void onServiceError(String message);
     }
 
@@ -154,6 +155,29 @@ public final class TransferForegroundService extends Service {
         return new java.util.ArrayList<>(activeControls.keySet());
     }
 
+    public void removeTrustedDevice(String peerId, String host, int port) {
+        transferWorkers.execute(() -> {
+            boolean remoteConfirmed = false;
+            if (host != null && !host.trim().isEmpty()) {
+                try (app.predrop.network.AuthenticatedTlsSession session =
+                             new TrustedPeerClient(this, trustedStore).connect(host, port, peerId)) {
+                    TransferProtocol.sendTrustRevocation(session);
+                    remoteConfirmed = true;
+                } catch (Exception ignored) {
+                    // Local removal still proceeds; the remote device may be offline.
+                }
+            }
+            try {
+                trustedStore.removeTrustedDevice(peerId);
+                boolean confirmed = remoteConfirmed;
+                ServiceListener callback = listener;
+                if (callback != null) main.post(() -> callback.onTrustRemoved(peerId, confirmed));
+            } catch (Exception e) {
+                notifyError("Could not remove trusted device: " + e.getMessage());
+            }
+        });
+    }
+
     public void pauseTransfer(String jobId) {
         TransferControl control = activeControls.get(jobId);
         if (control != null) control.pause();
@@ -186,6 +210,8 @@ public final class TransferForegroundService extends Service {
                     request -> awaitUserApproval(request), quota, control);
             ServiceListener callback = listener;
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
+        } catch (TransferProtocol.RemoteRevocationException e) {
+            updateNotification("A trusted device revoked this connection");
         } catch (Exception e) {
             notifyError("Receive failed: " + e.getMessage());
         } finally {
