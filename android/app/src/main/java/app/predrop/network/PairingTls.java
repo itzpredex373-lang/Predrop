@@ -41,8 +41,7 @@ public final class PairingTls {
             Context context, String localDeviceId, InetAddress localAddress, int port,
             PairingTicket scannedPeerTicket, HandshakeReplayGuard replayGuard) throws Exception {
         validate(localDeviceId, port, scannedPeerTicket, replayGuard);
-        if (localAddress == null || localAddress.isAnyLocalAddress()
-                || localAddress.isLoopbackAddress() || localAddress.isMulticastAddress()) {
+        if (!LocalNetworkAddresses.isPrivateLocalAddress(localAddress)) {
             throw new IllegalArgumentException("A reachable local interface address is required.");
         }
         LocalTlsIdentity identity = new LocalTlsIdentity(context);
