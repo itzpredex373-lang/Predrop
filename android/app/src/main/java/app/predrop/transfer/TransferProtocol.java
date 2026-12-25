@@ -383,19 +383,29 @@ public final class TransferProtocol {
             sendDecision(session, false);
             throw new IOException("Receiver rejected the transfer.");
         }
-        requestStore.accept(request.requestId, System.currentTimeMillis());
-        sendDecision(session, true);
-
         String tempName = "predrop-" + transferId + ".part";
-        if (root.findFile(tempName) != null) throw new IOException("A temporary transfer already exists.");
+        if (root.findFile(tempName) != null) {
+            safeReject(requestStore, request.requestId);
+            sendDecision(session, false);
+            throw new IOException("A temporary transfer already exists.");
+        }
         androidx.documentfile.provider.DocumentFile temp =
                 root.createFile("application/octet-stream", tempName);
         if (temp == null || !tempName.equals(temp.getName())) {
             if (temp != null) temp.delete();
+            safeReject(requestStore, request.requestId);
+            sendDecision(session, false);
             throw new IOException("Could not create a temporary file in the selected folder.");
         }
         boolean finalized = false;
         try {
+            try {
+                requestStore.accept(request.requestId, System.currentTimeMillis());
+            } catch (IllegalStateException expired) {
+                sendDecision(session, false);
+                throw new IOException("The receiver approval expired.", expired);
+            }
+            sendDecision(session, true);
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             long received = 0;
             try (java.io.OutputStream output = context.getContentResolver()
