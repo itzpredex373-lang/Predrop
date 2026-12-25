@@ -337,11 +337,22 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(title);
         b.setContentDescription(title);
-        b.setMinimumHeight(dp(48));
+        b.setMinHeight(dp(54));
         b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        b.setPadding(dp(18), dp(12), dp(18), dp(12));
         b.setTextColor(primary ? Color.rgb(8, 35, 27) : WHITE);
-        b.setBackgroundTintList(ColorStateList.valueOf(
-                primary ? MINT : Color.rgb(43, 59, 79)));
+        b.setStateListAnimator(null);
+        b.setElevation(dp(2));
+        android.graphics.drawable.GradientDrawable shape =
+                new android.graphics.drawable.GradientDrawable();
+        shape.setColor(primary ? MINT : Color.rgb(39, 54, 74));
+        shape.setCornerRadius(dp(15));
+        android.graphics.drawable.RippleDrawable ripple =
+                new android.graphics.drawable.RippleDrawable(
+                        ColorStateList.valueOf(Color.argb(48, 255, 255, 255)), shape, null);
+        b.setBackground(ripple);
         b.setOnClickListener(v -> callback.run());
         return b;
     }
