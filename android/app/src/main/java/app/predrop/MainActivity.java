@@ -151,6 +151,10 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleIncomingShare(intent);
+        if (Intent.ACTION_SEND.equals(intent.getAction())
+                || Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+            currentPage = "Send";
+        }
         render();
     }
 
