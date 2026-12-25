@@ -216,10 +216,9 @@ public final class PairingActivity extends Activity {
                 peerTicket = scanned;
                 serverRole = false;
                 coordinator = new PairingApprovalCoordinator(peerTicket, System.currentTimeMillis());
-                confirmationCode = peerTicket.confirmationCode();
                 qrImage.setImageBitmap(null);
                 status.setText("Pairing with @" + peerTicket.displayName
-                        + ". Finding this username nearby… Both devices must show the same code.");
+                        + ". Finding this username nearby…");
                 connectButton.setEnabled(true);
                 findPartnerByUsername();
                 createButton.setEnabled(false);
