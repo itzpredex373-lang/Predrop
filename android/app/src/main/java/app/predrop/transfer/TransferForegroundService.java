@@ -61,7 +61,10 @@ public final class TransferForegroundService extends Service {
             3, 3, 0L, TimeUnit.MILLISECONDS,
             new java.util.concurrent.ArrayBlockingQueue<>(16),
             new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
-    private final ExecutorService sendWorkers = Executors.newSingleThreadExecutor();
+    private final ExecutorService sendWorkers = new java.util.concurrent.ThreadPoolExecutor(
+            1, 1, 0L, TimeUnit.MILLISECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(500),
+            new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
     private final IncomingTransferRequests requests = new IncomingTransferRequests();
     private final PeerRateLimiter requestRateLimiter = new PeerRateLimiter();
     private final Map<String, PendingApproval> pendingApprovals = new ConcurrentHashMap<>();
