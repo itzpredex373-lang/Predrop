@@ -266,6 +266,13 @@ public class MainActivity extends Activity {
         scroll.setBackgroundColor(NAVY);
         LinearLayout root = column();
         root.setPadding(dp(20), dp(28), dp(20), dp(24));
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
+                view.setPadding(dp(20), dp(28) + bars.top, dp(20), dp(24) + bars.bottom);
+                return insets;
+            });
+        }
         scroll.addView(root);
 
         LinearLayout top = new LinearLayout(this);
