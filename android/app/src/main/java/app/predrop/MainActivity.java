@@ -466,6 +466,9 @@ public class MainActivity extends Activity {
                     selected ? MINT : MUTED, selected);
             tab.setGravity(Gravity.CENTER);
             tab.setPadding(0, dp(8), 0, dp(8));
+            tab.setFocusable(true);
+            tab.setClickable(true);
+            tab.setContentDescription(page + (selected ? ", selected tab" : " tab"));
             android.graphics.drawable.GradientDrawable bg =
                     new android.graphics.drawable.GradientDrawable();
             bg.setColor(selected ? Color.argb(48, 116, 224, 189) : PANEL);
@@ -483,6 +486,8 @@ public class MainActivity extends Activity {
     private TextView topNavButton(String title, String page) {
         TextView button = label(title, 14, currentPage.equals(page) ? Color.rgb(8, 35, 27) : WHITE, true);
         button.setGravity(Gravity.CENTER);
+        button.setFocusable(true);
+        button.setContentDescription(title + ", navigate to " + page);
         button.setBackground(roundBackground(currentPage.equals(page) ? MINT : PANEL, 16));
         button.setPadding(dp(10), dp(8), dp(10), dp(8));
         button.setOnClickListener(v -> {
@@ -626,6 +631,7 @@ public class MainActivity extends Activity {
                             this, null, android.R.attr.progressBarStyleHorizontal);
                     bar.setMax(100);
                     bar.setProgress(progress.percent);
+                    bar.setContentDescription("Transfer progress " + progress.percent + " percent");
                     item.addView(bar, params(dp(8)));
                 }
                 item.addView(action("Pause", false, () -> transferService.pauseTransfer(jobId)));
