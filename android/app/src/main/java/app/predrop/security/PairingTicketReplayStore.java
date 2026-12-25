@@ -31,8 +31,13 @@ public final class PairingTicketReplayStore {
             if (expiry <= now) editor.remove(entry.getKey());
             else active++;
         }
-        String key = "n_" + Base64.encodeToString(
-                MessageDigest.getInstance("SHA-256").digest(nonce), Base64.NO_WRAP);
+        byte[] nonceDigest = MessageDigest.getInstance("SHA-256").digest(nonce);
+        String key;
+        try {
+            key = "n_" + Base64.encodeToString(nonceDigest, Base64.NO_WRAP);
+        } finally {
+            java.util.Arrays.fill(nonceDigest, (byte) 0);
+        }
         Object previous = entries.get(key);
         if (previous instanceof Long && (Long) previous > now) return false;
         editor.remove(key);
