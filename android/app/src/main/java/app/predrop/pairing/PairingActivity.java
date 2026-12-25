@@ -68,6 +68,13 @@ public final class PairingActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(24, 24, 24, 28);
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
+                view.setPadding(24, 24 + bars.top, 24, 28 + bars.bottom);
+                return insets;
+            });
+        }
         scroll.addView(root);
 
         TextView title = new TextView(this);
