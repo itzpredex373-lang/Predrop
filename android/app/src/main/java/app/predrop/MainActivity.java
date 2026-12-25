@@ -294,7 +294,11 @@ public class MainActivity extends Activity {
         gap(content, 10);
         content.addView(action("View devices", false, () -> navigate("Devices")), params(-2));
         gap(content, 10);
-        content.addView(action("Start receiving", false, this::startReceiving), params(-2));
+        content.addView(action(
+                serviceBound && transferService != null && transferService.isListening()
+                        ? "Stop receiving" : "Start receiving",
+                false, serviceBound && transferService != null && transferService.isListening()
+                        ? this::stopReceiving : this::startReceiving), params(-2));
         gap(content, 22);
         content.addView(label("HOW IT WORKS", 11, MINT, true));
         gap(content, 10);
@@ -386,7 +390,11 @@ public class MainActivity extends Activity {
         content.addView(action("Pair a new device", true,
                 () -> startActivity(new Intent(this, PairingActivity.class))), params(-2));
         gap(content, 8);
-        content.addView(action("Start receiving", false, this::startReceiving), params(-2));
+        content.addView(action(
+                serviceBound && transferService != null && transferService.isListening()
+                        ? "Stop receiving" : "Start receiving",
+                false, serviceBound && transferService != null && transferService.isListening()
+                        ? this::stopReceiving : this::startReceiving), params(-2));
         gap(content, 8);
         content.addView(action("Refresh nearby devices", false, this::startDiscovery), params(-2));
         gap(content, 12);
@@ -447,6 +455,14 @@ public class MainActivity extends Activity {
             }
             card(content, item);
         }
+    }
+
+    private void stopReceiving() {
+        Intent intent = new Intent(this, TransferForegroundService.class);
+        intent.setAction(TransferForegroundService.ACTION_STOP);
+        startService(intent);
+        Toast.makeText(this, "Predrop receiving stopped.", Toast.LENGTH_SHORT).show();
+        render();
     }
 
     private void startReceiving() {
