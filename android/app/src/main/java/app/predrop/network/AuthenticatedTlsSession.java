@@ -65,7 +65,7 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         in.readFully(serverNonce);
         byte[] serverProof = new byte[32];
         in.readFully(serverProof);
-        if (!replayGuard.accept(serverId, serverNonce, System.currentTimeMillis())) {
+        if (!replayGuard.accept(serverId, serverNonce, System.nanoTime() / 1_000_000L)) {
             throw new SecurityException("Replayed server handshake nonce.");
         }
         if (!SessionCrypto.verifyProof(peerSecret, localId, serverId,
@@ -103,7 +103,7 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         if (!expectedPeerId.equals(clientId)) throw new SecurityException("Peer installation identity mismatch.");
         byte[] clientNonce = new byte[32];
         in.readFully(clientNonce);
-        if (!replayGuard.accept(clientId, clientNonce, System.currentTimeMillis())) {
+        if (!replayGuard.accept(clientId, clientNonce, System.nanoTime() / 1_000_000L)) {
             throw new SecurityException("Replayed client handshake nonce.");
         }
 
