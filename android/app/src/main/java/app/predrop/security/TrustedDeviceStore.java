@@ -196,43 +196,64 @@ public final class TrustedDeviceStore {
     private JSONObject readRecords() throws GeneralSecurityException, JSONException {
         String encrypted = preferences.getString(RECORDS, null);
         if (encrypted == null) return new JSONObject();
-        byte[] packed;
+        byte[] packed = null;
+        byte[] iv = null;
+        byte[] ciphertext = null;
+        byte[] plaintext = null;
         try {
-            packed = Base64.decode(encrypted, Base64.NO_WRAP);
-        } catch (IllegalArgumentException e) {
-            throw new GeneralSecurityException("Trusted-device data is corrupted.", e);
-        }
-        if (packed.length <= GCM_IV_BYTES) {
-            throw new GeneralSecurityException("Trusted-device data is incomplete.");
-        }
+            try {
+                packed = Base64.decode(encrypted, Base64.NO_WRAP);
+            } catch (IllegalArgumentException e) {
+                throw new GeneralSecurityException("Trusted-device data is corrupted.", e);
+            }
+            if (packed.length <= GCM_IV_BYTES) {
+                throw new GeneralSecurityException("Trusted-device data is incomplete.");
+            }
+            iv = new byte[GCM_IV_BYTES];
+            ciphertext = new byte[packed.length - GCM_IV_BYTES];
+            System.arraycopy(packed, 0, iv, 0, iv.length);
+            System.arraycopy(packed, iv.length, ciphertext, 0, ciphertext.length);
 
-        byte[] iv = new byte[GCM_IV_BYTES];
-        byte[] ciphertext = new byte[packed.length - GCM_IV_BYTES];
-        System.arraycopy(packed, 0, iv, 0, iv.length);
-        System.arraycopy(packed, iv.length, ciphertext, 0, ciphertext.length);
-
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), new GCMParameterSpec(GCM_TAG_BITS, iv));
-        byte[] plaintext = cipher.doFinal(ciphertext);
-        return new JSONObject(new String(plaintext, StandardCharsets.UTF_8));
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(),
+                    new GCMParameterSpec(GCM_TAG_BITS, iv));
+            plaintext = cipher.doFinal(ciphertext);
+            return new JSONObject(new String(plaintext, StandardCharsets.UTF_8));
+        } finally {
+            if (packed != null) java.util.Arrays.fill(packed, (byte) 0);
+            if (iv != null) java.util.Arrays.fill(iv, (byte) 0);
+            if (ciphertext != null) java.util.Arrays.fill(ciphertext, (byte) 0);
+            if (plaintext != null) java.util.Arrays.fill(plaintext, (byte) 0);
+        }
     }
 
     private void writeRecords(JSONObject records) throws GeneralSecurityException {
         byte[] iv = new byte[GCM_IV_BYTES];
-        secureRandom.nextBytes(iv);
+        byte[] plaintext = null;
+        byte[] ciphertext = null;
+        byte[] packed = null;
+        try {
+            secureRandom.nextBytes(iv);
+            plaintext = records.toString().getBytes(StandardCharsets.UTF_8);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(),
+                    new GCMParameterSpec(GCM_TAG_BITS, iv));
+            ciphertext = cipher.doFinal(plaintext);
 
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(), new GCMParameterSpec(GCM_TAG_BITS, iv));
-        byte[] ciphertext = cipher.doFinal(records.toString().getBytes(StandardCharsets.UTF_8));
+            packed = new byte[iv.length + ciphertext.length];
+            System.arraycopy(iv, 0, packed, 0, iv.length);
+            System.arraycopy(ciphertext, 0, packed, iv.length, ciphertext.length);
 
-        byte[] packed = new byte[iv.length + ciphertext.length];
-        System.arraycopy(iv, 0, packed, 0, iv.length);
-        System.arraycopy(ciphertext, 0, packed, iv.length, ciphertext.length);
-
-        boolean saved = preferences.edit()
-                .putString(RECORDS, Base64.encodeToString(packed, Base64.NO_WRAP))
-                .commit();
-        if (!saved) throw new GeneralSecurityException("Could not persist trusted-device data.");
+            boolean saved = preferences.edit()
+                    .putString(RECORDS, Base64.encodeToString(packed, Base64.NO_WRAP))
+                    .commit();
+            if (!saved) throw new GeneralSecurityException("Could not persist trusted-device data.");
+        } finally {
+            java.util.Arrays.fill(iv, (byte) 0);
+            if (plaintext != null) java.util.Arrays.fill(plaintext, (byte) 0);
+            if (ciphertext != null) java.util.Arrays.fill(ciphertext, (byte) 0);
+            if (packed != null) java.util.Arrays.fill(packed, (byte) 0);
+        }
     }
 
     private SecretKey getOrCreateKey() throws GeneralSecurityException {
