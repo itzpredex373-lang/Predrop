@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   android-validation-and-apk:
-    name: Android tests, lint and debug APK
+    name: Android tests, lint and release candidate APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -46,9 +46,9 @@ jobs:
       - name: Run Android lint
         working-directory: android
         run: gradle --no-daemon lintDebug
-      - name: Build debug APK
+      - name: Build installable release candidate APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleRelease
       - name: Upload test and lint reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -61,10 +61,11 @@ jobs:
           retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
-          name: Predrop-Android-APK
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: Predrop-Android-Release-Candidate
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
 
-# Windows implementation and packaging remain deferred until the Android APK
-# has been installed and successfully tested by the project owner.
+# This is a debug-key-signed release candidate for owner testing, not a public production release.
+# Replace the signing key with owner-managed release credentials before public distribution.
+# Windows implementation and packaging remain deferred until Android owner testing succeeds.
