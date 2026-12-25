@@ -169,6 +169,7 @@ public final class TransferForegroundService extends Service {
             }
             try {
                 trustedStore.removeTrustedDevice(peerId);
+                if (server != null) server.closeSessionsForPeer(peerId);
                 boolean confirmed = remoteConfirmed;
                 ServiceListener callback = listener;
                 if (callback != null) main.post(() -> callback.onTrustRemoved(peerId, confirmed));
@@ -211,6 +212,7 @@ public final class TransferForegroundService extends Service {
             ServiceListener callback = listener;
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
         } catch (TransferProtocol.RemoteRevocationException e) {
+            if (server != null) server.closeSessionsForPeer(peer.deviceId);
             updateNotification("A trusted device revoked this connection");
         } catch (Exception e) {
             notifyError("Receive failed: " + e.getMessage());
