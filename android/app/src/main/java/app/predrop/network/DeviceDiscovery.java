@@ -10,6 +10,8 @@ import android.os.Looper;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 
@@ -33,6 +35,7 @@ public final class DeviceDiscovery {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Peer> peers = new ArrayList<>();
     private final Set<String> resolving = new HashSet<>();
+    private final Map<String, Integer> resolveFailures = new HashMap<>();
     private NsdManager.DiscoveryListener discovery;
     private WifiManager.MulticastLock multicastLock;
     private boolean running;
@@ -47,7 +50,7 @@ public final class DeviceDiscovery {
         if (listener==null) throw new IllegalArgumentException("Discovery listener is required.");
         if (running) { activeListener=listener; publish(listener); return; }
         if (nsd==null) { notifyError(listener,"Android nearby-device discovery is unavailable."); return; }
-        activeListener=listener; running=true; peers.clear(); resolving.clear();
+        activeListener=listener; running=true; peers.clear(); resolving.clear(); resolveFailures.clear();
         WifiManager wifi=(WifiManager)context.getSystemService(Context.WIFI_SERVICE);
         if (wifi!=null) try {
             multicastLock=wifi.createMulticastLock("PredropDiscovery");
@@ -64,12 +67,28 @@ public final class DeviceDiscovery {
                 try {
                     nsd.resolveService(service,new NsdManager.ResolveListener() {
                         @Override public void onResolveFailed(NsdServiceInfo info,int error) {
-                            synchronized(DeviceDiscovery.this) { resolving.remove(key); }
-                            // Some Android NSD implementations fail a first resolve transiently.
+                            final int attempt;
+                            synchronized(DeviceDiscovery.this) {
+                                resolving.remove(key);
+                                Integer previous=resolveFailures.get(key);
+                                attempt=previous==null?1:previous+1;
+                                resolveFailures.put(key,attempt);
+                            }
+                            // Retry transient OEM/Android NSD resolve failures a couple of times.
+                            if(attempt<=2) main.postDelayed(() -> {
+                                synchronized(DeviceDiscovery.this) {
+                                    if(!running || !resolving.add(key)) return;
+                                }
+                                try { nsd.resolveService(service,this); }
+                                catch(RuntimeException retryFailure) {
+                                    synchronized(DeviceDiscovery.this) { resolving.remove(key); }
+                                }
+                            }, 500L*attempt);
                         }
                         @Override public void onServiceResolved(NsdServiceInfo info) {
                             synchronized(DeviceDiscovery.this) {
                                 resolving.remove(key);
+                                resolveFailures.remove(key);
                                 if (!running || info==null || info.getHost()==null || info.getPort()<=0) return;
                                 byte[] rawId=info.getAttributes().get("deviceId");
                                 if (rawId==null) return;
@@ -96,6 +115,8 @@ public final class DeviceDiscovery {
             @Override public void onServiceLost(NsdServiceInfo service) {
                 synchronized(DeviceDiscovery.this) {
                     if(!running || service==null) return;
+                    resolving.remove(service.getServiceName());
+                    resolveFailures.remove(service.getServiceName());
                     for(int i=peers.size()-1;i>=0;i--)
                         if(peers.get(i).serviceName.equals(service.getServiceName())) peers.remove(i);
                     publish(activeListener);
@@ -104,7 +125,7 @@ public final class DeviceDiscovery {
             @Override public void onStartDiscoveryFailed(String type,int error) {
                 Listener callback;
                 synchronized(DeviceDiscovery.this) {
-                    callback=activeListener; running=false; discovery=null; resolving.clear(); releaseLock();
+                    callback=activeListener; running=false; discovery=null; resolving.clear(); resolveFailures.clear(); releaseLock();
                 }
                 if(callback!=null) notifyError(callback,
                     "Nearby search could not start (Android error "+error+"). Tap Find nearby to retry.");
