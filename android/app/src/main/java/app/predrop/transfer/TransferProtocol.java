@@ -171,6 +171,12 @@ public final class TransferProtocol {
             throw new RemoteRevocationException();
         }
         if (!"offer".equals(offer.optString("type"))) throw new IOException("Invalid transfer offer.");
+        androidx.documentfile.provider.DocumentFile root =
+                androidx.documentfile.provider.DocumentFile.fromTreeUri(context, treeUri);
+        if (root == null || !root.isDirectory() || !root.canWrite()) {
+            sendDecision(session, false);
+            throw new IOException("The selected receive folder is unavailable or read-only.");
+        }
         if (rateLimiter != null && !rateLimiter.allow(
                 session.getPeerDeviceId(), System.nanoTime() / 1_000_000L)) {
             sendDecision(session, false);
@@ -319,11 +325,6 @@ public final class TransferProtocol {
         if (context == null || session == null || treeUri == null || requestStore == null
                 || approval == null || control == null) {
             throw new IllegalArgumentException("Missing SAF receive parameters.");
-        }
-        androidx.documentfile.provider.DocumentFile root =
-                androidx.documentfile.provider.DocumentFile.fromTreeUri(context, treeUri);
-        if (root == null || !root.isDirectory() || !root.canWrite()) {
-            throw new IOException("The selected receive folder is unavailable or read-only.");
         }
         JSONObject offer = receiveControl(session);
         if ("revoke-trust".equals(offer.optString("type"))) {
