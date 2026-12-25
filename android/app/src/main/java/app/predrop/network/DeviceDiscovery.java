@@ -31,6 +31,7 @@ public final class DeviceDiscovery {
         }
     }
 
+    private final Context context;
     private final NsdManager nsd;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Peer> peers = new ArrayList<>();
@@ -39,6 +40,7 @@ public final class DeviceDiscovery {
     private boolean running;
 
     public DeviceDiscovery(Context context) {
+        this.context = context.getApplicationContext();
         nsd = (NsdManager) context.getApplicationContext().getSystemService(Context.NSD_SERVICE);
     }
 
@@ -71,7 +73,10 @@ public final class DeviceDiscovery {
                         if (rawId == null) return;
                         String deviceId = new String(rawId, java.nio.charset.StandardCharsets.UTF_8);
                         if (!deviceId.matches("[A-Za-z0-9._:-]{1,128}")) return;
-                        Peer peer = new Peer(info.getServiceName(), info.getHost().getHostAddress(), info.getPort(), deviceId);
+                        String advertisedName = info.getAttributes().containsKey("deviceName")
+                        ? new String(info.getAttributes().get("deviceName"), java.nio.charset.StandardCharsets.UTF_8)
+                        : info.getServiceName();
+                Peer peer = new Peer(safeDeviceName(advertisedName), info.getHost().getHostAddress(), info.getPort(), deviceId);
                         synchronized (DeviceDiscovery.this) {
                             boolean duplicate = false;
                             for (Peer p : peers) if (p.name.equals(peer.name) && p.host.equals(peer.host)) duplicate = true;
@@ -113,6 +118,13 @@ public final class DeviceDiscovery {
     }
 
     public synchronized List<Peer> snapshot() { return Collections.unmodifiableList(new ArrayList<>(peers)); }
+    private static String safeDeviceName(String value) {
+        if (value == null) return "Predrop device";
+        String clean = value.replaceAll("[\\p{Cntrl}]", "").trim();
+        if (clean.isEmpty()) return "Predrop device";
+        return clean.length() > 40 ? clean.substring(0, 40) : clean;
+    }
+
     private void publish(Listener listener) {
         List<Peer> copy = snapshot();
         main.post(() -> listener.onDevicesChanged(copy));
