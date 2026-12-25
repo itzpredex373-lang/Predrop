@@ -37,16 +37,25 @@ public final class ReceiveLocationStore {
             throw new IllegalStateException("Could not reset receive folder.");
         }
         if (previous != null) {
-            try {
-                context.getContentResolver().releasePersistableUriPermission(previous,
-                        IntentFlags.READ_WRITE);
-            } catch (SecurityException ignored) {
-                // The user or document provider may already have revoked the grant.
+            for (android.content.UriPermission permission
+                    : context.getContentResolver().getPersistedUriPermissions()) {
+                if (!previous.equals(permission.getUri())) continue;
+                int flags = 0;
+                if (permission.isReadPermission()) {
+                    flags |= android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION;
+                }
+                if (permission.isWritePermission()) {
+                    flags |= android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                }
+                if (flags != 0) {
+                    try {
+                        context.getContentResolver().releasePersistableUriPermission(previous, flags);
+                    } catch (SecurityException ignored) {
+                        // The user or document provider may already have revoked the grant.
+                    }
+                }
+                break;
             }
         }
     }
-
-    private static final int IntentFlags =
-            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
 }
