@@ -11,6 +11,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Set;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -42,6 +45,7 @@ public final class TrustedPeerServer implements AutoCloseable {
     private final HandshakeReplayGuard replayGuard = new HandshakeReplayGuard();
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final List<SSLServerSocket> servers = Collections.synchronizedList(new ArrayList<>());
+    private final Map<String, Set<AuthenticatedTlsSession>> activeSessions = new ConcurrentHashMap<>();
     private final ExecutorService workers = Executors.newCachedThreadPool();
     private Listener listener;
 
@@ -107,6 +111,7 @@ public final class TrustedPeerServer implements AutoCloseable {
                     session.close();
                     throw new SecurityException("Trusted peer record was removed.");
                 }
+                registerSession(peer.deviceId, session);
                 socket = null; // Ownership moves to AuthenticatedTlsSession.
                 try {
                     listener.onAuthenticatedSession(peer, session);
@@ -121,6 +126,22 @@ public final class TrustedPeerServer implements AutoCloseable {
                 listener.onRejectedConnection(e.getMessage() == null ? "Connection rejected." : e.getMessage());
             }
         }
+    }
+
+    private void registerSession(String peerId, AuthenticatedTlsSession session) {
+        Set<AuthenticatedTlsSession> sessions = activeSessions.computeIfAbsent(
+                peerId, key -> ConcurrentHashMap.newKeySet());
+        sessions.add(session);
+        session.setCloseListener(() -> {
+            sessions.remove(session);
+            if (sessions.isEmpty()) activeSessions.remove(peerId, sessions);
+        });
+    }
+
+    public void closeSessionsForPeer(String peerId) {
+        Set<AuthenticatedTlsSession> sessions = activeSessions.get(peerId);
+        if (sessions == null) return;
+        for (AuthenticatedTlsSession session : new ArrayList<>(sessions)) session.close();
     }
 
     private String identifyPeer(SSLSocket socket) throws Exception {
@@ -163,6 +184,10 @@ public final class TrustedPeerServer implements AutoCloseable {
             for (ServerSocket server : servers) try { server.close(); } catch (Exception ignored) { }
             servers.clear();
         }
+        for (Set<AuthenticatedTlsSession> sessions : new ArrayList<>(activeSessions.values())) {
+            for (AuthenticatedTlsSession session : new ArrayList<>(sessions)) session.close();
+        }
+        activeSessions.clear();
         workers.shutdownNow();
     }
 }
