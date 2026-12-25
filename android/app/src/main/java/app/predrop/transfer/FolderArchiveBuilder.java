@@ -43,7 +43,7 @@ public final class FolderArchiveBuilder {
         boolean completed = false;
         try (ZipOutputStream zip = new ZipOutputStream(
                 new BufferedOutputStream(new FileOutputStream(output, false)))) {
-            zip.setLevel(Deflater.BEST_SPEED);
+            zip.setLevel(Deflater.NO_COMPRESSION);
             walk(context, root, folderName + "/", zip, names, totalBytes, entries, 0);
             zip.finish();
             completed = true;
