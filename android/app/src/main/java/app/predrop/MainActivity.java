@@ -172,16 +172,43 @@ public class MainActivity extends Activity {
                     && intent.getClipData().getItemCount() > 0) {
                 uri = intent.getClipData().getItemAt(0).getUri();
             }
-            if (uri != null) addUri(importSharedUri(uri));
+            if (uri != null) importSharedUriAsync(uri);
         } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
             ArrayList<Uri> items = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
             if (items != null) {
-                for (Uri uri : items) addUri(importSharedUri(uri));
+                for (Uri uri : items) importSharedUriAsync(uri);
             } else if (intent.getClipData() != null) {
                 for (int i = 0; i < intent.getClipData().getItemCount(); i++) {
-                    addUri(importSharedUri(intent.getClipData().getItemAt(i).getUri()));
+                    importSharedUriAsync(intent.getClipData().getItemAt(i).getUri());
                 }
             }
+        }
+    }
+
+    /** Copy temporary share-sheet grants off the UI thread before persisting the queue entry. */
+    private void importSharedUriAsync(Uri source) {
+        if (source == null) return;
+        try {
+            folderWorker.execute(() -> {
+                Uri imported = importSharedUri(source);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        if (imported != null && "file".equals(imported.getScheme())) {
+                            new File(imported.getPath()).delete();
+                        }
+                        return;
+                    }
+                    if (imported != null && addUri(imported)) {
+                        currentPage = "Send";
+                        render();
+                        Toast.makeText(this, "Shared file added to Predrop.", Toast.LENGTH_SHORT).show();
+                    } else if (imported != null) {
+                        new File(imported.getPath()).delete();
+                    }
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            Toast.makeText(this, "Predrop is closing. Share the file again.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -220,6 +247,9 @@ public class MainActivity extends Activity {
                 byte[] buffer = new byte[64 * 1024];
                 int count;
                 while ((count = input.read(buffer)) != -1) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw new java.io.IOException("Share import was cancelled.");
+                    }
                     if (count == 0) continue;
                     if (copied > maxBytes - count || copied > available - count) {
                         throw new java.io.IOException("Shared file exceeded the available import quota.");
@@ -232,7 +262,7 @@ public class MainActivity extends Activity {
             return Uri.fromFile(target);
         } catch (Exception e) {
             if (target != null && target.exists()) target.delete();
-            Toast.makeText(this, "Could not import shared file: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            android.util.Log.w("Predrop", "Could not import shared file.", e);
             return null;
         }
     }
