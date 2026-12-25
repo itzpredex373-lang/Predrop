@@ -75,32 +75,36 @@ public final class PairingTicket {
         }
         byte[] jsonBytes = Base64.decode(encoded.substring(9),
                 Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-        JSONObject json = new JSONObject(new String(jsonBytes, StandardCharsets.UTF_8));
-        if (!VERSION.equals(json.optString("v"))) throw new IllegalArgumentException("Unsupported pairing version.");
-        String id = json.getString("id");
-        String name = json.getString("name");
-        long expiry = json.getLong("exp");
-        validateIdentity(id, name);
-        if (expiry <= now || expiry > now + MAX_LIFETIME_MS + 5_000L) {
-            throw new IllegalArgumentException("This pairing code has expired. Create a new one.");
-        }
-        byte[] secret = Base64.decode(json.getString("secret"), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-        byte[] nonce = Base64.decode(json.getString("nonce"), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-        byte[] certPin = Base64.decode(json.getString("certPin"), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-        if (secret.length != SECRET_BYTES || nonce.length != SECRET_BYTES || certPin.length != 32) {
-            java.util.Arrays.fill(secret, (byte) 0);
-            java.util.Arrays.fill(nonce, (byte) 0);
-            java.util.Arrays.fill(certPin, (byte) 0);
-            java.util.Arrays.fill(jsonBytes, (byte) 0);
-            throw new IllegalArgumentException("Pairing code data is invalid.");
-        }
+        byte[] secret = null;
+        byte[] nonce = null;
+        byte[] certPin = null;
         try {
+            JSONObject json = new JSONObject(new String(jsonBytes, StandardCharsets.UTF_8));
+            if (!VERSION.equals(json.optString("v"))) {
+                throw new IllegalArgumentException("Unsupported pairing version.");
+            }
+            String id = json.getString("id");
+            String name = json.getString("name");
+            long expiry = json.getLong("exp");
+            validateIdentity(id, name);
+            if (expiry <= now || expiry > now + MAX_LIFETIME_MS + 5_000L) {
+                throw new IllegalArgumentException("This pairing code has expired. Create a new one.");
+            }
+            secret = Base64.decode(json.getString("secret"),
+                    Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            nonce = Base64.decode(json.getString("nonce"),
+                    Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            certPin = Base64.decode(json.getString("certPin"),
+                    Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            if (secret.length != SECRET_BYTES || nonce.length != SECRET_BYTES || certPin.length != 32) {
+                throw new IllegalArgumentException("Pairing code data is invalid.");
+            }
             return new PairingTicket(id, cleanName(name), expiry, secret, nonce, certPin);
         } finally {
-            java.util.Arrays.fill(secret, (byte) 0);
-            java.util.Arrays.fill(nonce, (byte) 0);
-            java.util.Arrays.fill(certPin, (byte) 0);
             java.util.Arrays.fill(jsonBytes, (byte) 0);
+            if (secret != null) java.util.Arrays.fill(secret, (byte) 0);
+            if (nonce != null) java.util.Arrays.fill(nonce, (byte) 0);
+            if (certPin != null) java.util.Arrays.fill(certPin, (byte) 0);
         }
     }
 
