@@ -50,7 +50,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 
 ## Phase 4 — Android completion and release gate
 - [x] Add JUnit coverage for session proof, key derivation, replay guard, incoming request validation, local address filtering, safe destination paths, transfer progress, pause/cancel controls, per-peer rate limits, portable ZIP path collisions, reciprocal pairing-ticket expiry bounds, trusted-only Auto Accept policy gates, and truncated/oversized transfer-frame rejection.
-- [ ] Run unit tests and Android static analysis.
+- [x] Run Android unit tests and Android lint in GitHub Actions (latest run: 2026-12-25; both passed).
 - [ ] Review all third-party dependencies and licenses/security advisories.
 - [ ] Test QR pairing, mismatched codes, rejected approvals, replayed tickets, and expiry on real devices.
 - [ ] Test trusted reconnection after app restart, IP change, and Wi-Fi change.
@@ -73,4 +73,4 @@ Android is the first delivery target. Do not build an APK until the complete And
 Do not mark the MVP complete until Android-to-Windows and Windows-to-Android transfers pass real-device tests on reachable Wi-Fi/hotspot networks. Security and performance claims must be backed by tests, not assumptions.
 
 ## Current status
-The Android implementation is in progress. Additional JUnit cases and ZIP path collision validation have been committed, but tests have not yet been executed. Source modules have not yet been built or run on a device. Checked boxes indicate code or test coverage has been added, not that runtime verification has passed. No APK or Windows EXE has been built.
+The Android implementation is in progress. GitHub Actions run 51839294986 completed successfully on 2026-12-25: Android unit tests, Android lint, and debug APK build all passed. The APK was built by CI, but a physical two-device transfer test has not been completed. Safe resume after a dropped connection remains unimplemented; the current retry path starts the file again. Real-device pairing, trust, interruption, performance, and accessibility release gates remain open. Checked boxes indicate implementation or automated checks only; they do not imply physical-device verification. Windows remains a starter shell and is not ready for Android interoperability.
