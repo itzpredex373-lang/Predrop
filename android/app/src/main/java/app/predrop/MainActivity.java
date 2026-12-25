@@ -399,7 +399,7 @@ public class MainActivity extends Activity {
             tab.setPadding(dp(5), 0, dp(5), 0);
             tab.setTextColor(currentPage.equals(page) ? MINT : MUTED);
             tab.setBackgroundTintList(ColorStateList.valueOf(NAVY));
-            tab.setOnClickListener(v -> { currentPage = page; render(); });
+            tab.setOnClickListener(v -> { currentPage = page; render(); if ("Devices".equals(page)) startDiscovery(); });
             nav.addView(tab, new LinearLayout.LayoutParams(0, dp(48), 1));
         }
         root.addView(nav);
