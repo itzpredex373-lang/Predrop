@@ -29,6 +29,10 @@ import app.predrop.transfer.TransferProtocol;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.UUID;
 
 /** Main Predrop Android UI. Transfer actions remain disabled until the secure transport is ready. */
 public class MainActivity extends Activity {
@@ -67,6 +71,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onStop() {
         if (serviceBound) {
+            transferService.setListener(null);
             unbindService(serviceConnection);
             serviceBound = false;
             transferService = null;
@@ -118,10 +123,36 @@ public class MainActivity extends Activity {
         String action = intent.getAction();
         if (Intent.ACTION_SEND.equals(action)) {
             Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-            if (uri != null) addUri(uri);
+            if (uri != null) addUri(importSharedUri(uri));
         } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
             ArrayList<Uri> items = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-            if (items != null) for (Uri uri : items) addUri(uri);
+            if (items != null) for (Uri uri : items) addUri(importSharedUri(uri));
+        }
+    }
+
+    private Uri importSharedUri(Uri source) {
+        if (source == null) return null;
+        try {
+            File inbox = new File(getFilesDir(), "shared_inbox");
+            if (!inbox.exists() && !inbox.mkdirs()) throw new java.io.IOException("Cannot create share inbox.");
+            String name = displayName(source).replaceAll("[^A-Za-z0-9._ -]", "_").trim();
+            if (name.isEmpty() || name.equals(".") || name.equals("..")) name = "shared-file";
+            if (name.length() > 120) name = name.substring(name.length() - 120);
+            File target = new File(inbox, UUID.randomUUID().toString() + "_" + name);
+            try (InputStream input = getContentResolver().openInputStream(source);
+                 FileOutputStream output = new FileOutputStream(target, false)) {
+                if (input == null) throw new java.io.IOException("Cannot read shared file.");
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (count > 0) output.write(buffer, 0, count);
+                }
+                output.getFD().sync();
+            }
+            return Uri.fromFile(target);
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not import shared file: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            return null;
         }
     }
 
