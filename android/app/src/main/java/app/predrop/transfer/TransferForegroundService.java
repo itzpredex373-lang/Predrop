@@ -33,6 +33,7 @@ import app.predrop.security.TrustedDeviceStore;
 /** Owns the Android foreground lifetime and worker threads for Predrop transfers. */
 public final class TransferForegroundService extends Service {
     public static final String ACTION_START = "app.predrop.action.TRANSFER_START";
+    public static final String ACTION_TRANSFER_ONLY = "app.predrop.action.TRANSFER_ONLY";
     public static final String ACTION_STOP = "app.predrop.action.TRANSFER_STOP";
     public static final String ACTION_APPROVE = "app.predrop.action.RECEIVE_APPROVE";
     public static final String ACTION_REJECT = "app.predrop.action.RECEIVE_REJECT";
@@ -87,6 +88,7 @@ public final class TransferForegroundService extends Service {
             stopWhenIdle = true;
             if (activeControls.isEmpty()) {
                 stopForeground(true);
+                foregroundStarted = false;
                 stopSelf(startId);
             } else {
                 updateNotification("Receiving stopped • finishing active transfers");
@@ -94,6 +96,12 @@ public final class TransferForegroundService extends Service {
             return START_NOT_STICKY;
         }
         startForeground(NOTIFICATION_ID, buildNotification("Predrop is preparing local sharing"));
+        foregroundStarted = true;
+        if (intent != null && ACTION_TRANSFER_ONLY.equals(intent.getAction())) {
+            stopWhenIdle = true;
+            updateNotification("Sending files over your local network");
+            return START_STICKY;
+        }
         if (intent != null && (ACTION_APPROVE.equals(intent.getAction()) || ACTION_REJECT.equals(intent.getAction()))) {
             String requestId = intent.getStringExtra(EXTRA_REQUEST_ID);
             PendingApproval pending = pendingApprovals.get(requestId);
@@ -151,6 +159,7 @@ public final class TransferForegroundService extends Service {
 
     public String sendFile(String host, int port, String peerId,
                            android.net.Uri source, String fileName) {
+        ensureForegroundForTransfer();
         String jobId = UUID.randomUUID().toString();
         TransferControl control = new TransferControl();
         TransferProgress tracker = new TransferProgress();
@@ -317,9 +326,19 @@ public final class TransferForegroundService extends Service {
         }
     }
 
+    private void ensureForegroundForTransfer() {
+        if (listening || foregroundStarted) return;
+        stopWhenIdle = true;
+        Intent intent = new Intent(this, TransferForegroundService.class);
+        intent.setAction(ACTION_TRANSFER_ONLY);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent);
+        else startService(intent);
+    }
+
     private void stopForegroundWhenIdle() {
         if (stopWhenIdle && activeControls.isEmpty()) {
             stopForeground(true);
+            foregroundStarted = false;
             stopSelf();
         }
     }
