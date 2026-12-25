@@ -11,6 +11,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
@@ -68,7 +69,16 @@ public final class TransferProtocol {
     public static Result sendOne(Context context, AuthenticatedTlsSession session,
                                  Uri source, String requestedName, TransferControl control,
                                  ProgressListener progress) throws Exception {
+        return sendOne(context, session, source, requestedName, control, progress, UUID.randomUUID().toString());
+    }
+
+    public static Result sendOne(Context context, AuthenticatedTlsSession session,
+                                 Uri source, String requestedName, TransferControl control,
+                                 ProgressListener progress, String transferId) throws Exception {
         if (control == null) throw new IllegalArgumentException("Transfer control is required.");
+        if (transferId == null || !transferId.matches("[A-Za-z0-9-]{1,64}")) {
+            throw new IOException("Invalid transfer recovery ID.");
+        }
         if (context == null || session == null || source == null) throw new IllegalArgumentException("Missing transfer input.");
         String name = validateName(requestedName);
         long expectedSize = querySize(context.getContentResolver(), source);
@@ -78,12 +88,16 @@ public final class TransferProtocol {
         offer.put("type", "offer");
         offer.put("name", name);
         offer.put("size", expectedSize);
-        offer.put("transferId", UUID.randomUUID().toString());
+        offer.put("transferId", transferId);
         sendControl(session, offer);
 
         JSONObject decision = receiveControl(session);
         if (!"accept".equals(decision.optString("type"))) {
             throw new IOException("Receiver rejected the transfer.");
+        }
+        long resumeOffset = decision.optLong("offset", 0L);
+        if (resumeOffset < 0 || resumeOffset > expectedSize) {
+            throw new IOException("Receiver requested an invalid resume offset.");
         }
 
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -92,6 +106,16 @@ public final class TransferProtocol {
         ContentResolver resolver = context.getContentResolver();
         try (InputStream input = resolver.openInputStream(source)) {
             if (input == null) throw new IOException("Could not open selected file.");
+            while (sent < resumeOffset) {
+                control.checkpoint();
+                int wanted = (int) Math.min(buffer.length, resumeOffset - sent);
+                int count = input.read(buffer, 0, wanted);
+                if (count < 0) throw new IOException("Source became shorter than the saved resume offset.");
+                if (count == 0) continue;
+                digest.update(buffer, 0, count);
+                sent += count;
+            }
+            if (progress != null && resumeOffset > 0) progress.onProgress(resumeOffset, expectedSize);
             int count;
             while ((count = input.read(buffer)) != -1) {
                 control.checkpoint();
@@ -224,13 +248,29 @@ public final class TransferProtocol {
         }
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         File temporary = SafeDestination.temporarySibling(finalFile, transferId);
-        if (temporary.exists() || !temporary.createNewFile()) {
+        if (!temporary.exists() && !temporary.createNewFile()) {
             safeReject(requestStore, request.requestId);
             sendDecision(session, false);
-            throw new IOException("A temporary transfer file already exists or cannot be created.");
+            throw new IOException("Could not create a temporary transfer file.");
         }
-        long received = 0;
+        long received = temporary.length();
+        if (received > size) {
+            temporary.delete();
+            if (!temporary.createNewFile()) throw new IOException("Could not reset an invalid partial file.");
+            received = 0;
+        }
+        long resumeOffset = received;
+        if (received > 0) {
+            try (FileInputStream prefix = new FileInputStream(temporary)) {
+                byte[] prefixBuffer = new byte[64 * 1024];
+                int prefixCount;
+                while ((prefixCount = prefix.read(prefixBuffer)) != -1) {
+                    if (prefixCount > 0) digest.update(prefixBuffer, 0, prefixCount);
+                }
+            }
+        }
         boolean finalized = false;
+        boolean keepPartial = false;
         try {
             try {
                 requestStore.accept(request.requestId, android.os.SystemClock.elapsedRealtime());
@@ -238,8 +278,10 @@ public final class TransferProtocol {
                 sendDecision(session, false);
                 throw new IOException("The receiver approval expired.", expired);
             }
-            sendDecision(session, true);
-            try (FileOutputStream output = new FileOutputStream(temporary, false)) {
+            sendDecision(session, true, resumeOffset);
+            keepPartial = true;
+            if (progress != null && resumeOffset > 0) progress.onProgress(resumeOffset, size);
+            try (FileOutputStream output = new FileOutputStream(temporary, resumeOffset > 0)) {
                 while (true) {
                     control.checkpoint();
                     byte[] chunk = session.receiveChunk();
@@ -261,6 +303,8 @@ public final class TransferProtocol {
                     || finish.optLong("size", -1) != size
                     || received != size
                     || !actualHash.equalsIgnoreCase(finish.optString("sha256"))) {
+                keepPartial = false;
+                temporary.delete();
                 throw new IOException("File size or SHA-256 verification failed.");
             }
             if (finalFile.exists()) throw new IOException("Destination file already exists.");
@@ -278,7 +322,7 @@ public final class TransferProtocol {
             sendControl(session, complete);
             return new Result(name, received, actualHash, finalFile);
         } finally {
-            if (!finalized && temporary.exists()) temporary.delete();
+            if (!finalized && !keepPartial && temporary.exists()) temporary.delete();
         }
     }
 
