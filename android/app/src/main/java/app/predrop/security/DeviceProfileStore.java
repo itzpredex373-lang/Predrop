@@ -15,7 +15,7 @@ public final class DeviceProfileStore {
                 .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    public synchronized String getDisplayName() {
+    public synchronized boolean hasCustomDisplayName() {\n        String saved = preferences.getString(KEY_DISPLAY_NAME, null);\n        return saved != null && !saved.trim().isEmpty();\n    }\n\n    public synchronized String getDisplayName() {
         String saved = preferences.getString(KEY_DISPLAY_NAME, null);
         if (saved != null && !saved.trim().isEmpty()) return sanitize(saved);
         String model = Build.MODEL == null ? "Android device" : Build.MODEL;
