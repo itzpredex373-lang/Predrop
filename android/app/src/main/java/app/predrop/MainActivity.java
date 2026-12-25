@@ -103,6 +103,13 @@ public class MainActivity extends Activity {
                             Toast.LENGTH_LONG).show();
                     if ("Transfers".equals(currentPage)) render();
                 }
+                @Override public void onTrustRemoved(String deviceId, boolean remoteConfirmed) {
+                    Toast.makeText(MainActivity.this,
+                            remoteConfirmed ? "Trust removed on both devices." :
+                                    "Trust removed locally. Remote device was offline; remove it there too.",
+                            Toast.LENGTH_LONG).show();
+                    if ("Devices".equals(currentPage)) render();
+                }
                 @Override public void onServiceError(String message) {
                     Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
                     if ("Transfers".equals(currentPage)) render();
@@ -371,14 +378,8 @@ public class MainActivity extends Activity {
                                 showMessage("Could not change Auto Accept: " + e.getMessage());
                             }
                         }));
-                item.addView(action("Remove trust", false, () -> {
-                    try {
-                        trustedStore.removeTrustedDevice(device.deviceId);
-                        render();
-                    } catch (Exception e) {
-                        showMessage("Could not remove trust: " + e.getMessage());
-                    }
-                }));
+                item.addView(action("Remove trust", false,
+                        () -> confirmRemoveTrust(device.deviceId)));
                 card(content, item);
             }
         } catch (Exception e) {
@@ -461,6 +462,32 @@ public class MainActivity extends Activity {
             transferService.sendFile(peer.host, peer.port, peer.deviceId, uri, displayName(uri));
         }
         Toast.makeText(this, "Queued " + queuedUris.size() + " file(s) for sending.", Toast.LENGTH_SHORT).show();
+    }
+
+    private void confirmRemoveTrust(String deviceId) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Remove trusted device?")
+                .setMessage("Predrop will delete this device's saved credentials and turn Auto Accept off. If the device is online, Predrop will also request remote trust removal.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (dialog, which) -> {
+                    DeviceDiscovery.Peer peer = null;
+                    for (DeviceDiscovery.Peer item : discoveredPeers) {
+                        if (item.deviceId.equals(deviceId)) { peer = item; break; }
+                    }
+                    if (serviceBound && transferService != null) {
+                        transferService.removeTrustedDevice(deviceId,
+                                peer == null ? null : peer.host,
+                                peer == null ? 0 : peer.port);
+                    } else {
+                        try {
+                            trustedStore.removeTrustedDevice(deviceId);
+                            showMessage("Trust removed locally. Remote revocation could not be confirmed.");
+                            render();
+                        } catch (Exception e) {
+                            showMessage("Could not remove trust: " + e.getMessage());
+                        }
+                    }
+                }).show();
     }
 
     private void renderSettings() {
