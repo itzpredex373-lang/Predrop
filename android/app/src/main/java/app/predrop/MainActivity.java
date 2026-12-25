@@ -402,7 +402,7 @@ public class MainActivity extends Activity {
         for (String[] item : pages) {
             String page = item[1];
             boolean selected = currentPage.equals(page);
-            TextView tab = label(item[0] + "\\n" + page, 11,
+            TextView tab = label(item[0] + "\n" + page, 11,
                     selected ? MINT : MUTED, selected);
             tab.setGravity(Gravity.CENTER);
             tab.setPadding(0, dp(7), 0, dp(7));
