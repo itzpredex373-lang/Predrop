@@ -450,6 +450,28 @@ public class MainActivity extends Activity {
 
     private void renderDevices() {
         heading("Your devices", "Predrop devices discovered on your local network.");
+        try {
+            java.util.List<java.net.InetAddress> localAddresses =
+                    app.predrop.network.LocalNetworkAddresses.getLocalAddresses();
+            if (!localAddresses.isEmpty()) {
+                StringBuilder addresses = new StringBuilder("This device: ");
+                for (int i = 0; i < localAddresses.size(); i++) {
+                    if (i > 0) addresses.append("  •  ");
+                    addresses.append(localAddresses.get(i).getHostAddress());
+                }
+                content.addView(label(addresses.toString(), 12, MUTED, false));
+                gap(content, 10);
+            }
+        } catch (Exception ignored) { }
+        manualPeerIpField = new android.widget.EditText(this);
+        manualPeerIpField.setSingleLine(true);
+        manualPeerIpField.setTextColor(WHITE);
+        manualPeerIpField.setHintTextColor(MUTED);
+        manualPeerIpField.setHint("Manual receiver IP (USB / discovery fallback)");
+        manualPeerIpField.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        content.addView(manualPeerIpField, params(dp(52)));
+        gap(content, 8);
         content.addView(action("Pair a new device", true,
                 () -> startActivity(new Intent(this, PairingActivity.class))), params(-2));
         gap(content, 8);
@@ -487,6 +509,14 @@ public class MainActivity extends Activity {
                                 showMessage("Could not change Auto Accept: " + e.getMessage());
                             }
                         }));
+                item.addView(action("Send queued files to manual IP", false, () -> {
+                    String host = manualPeerIpField == null ? "" : manualPeerIpField.getText().toString().trim();
+                    if (host.isEmpty()) {
+                        showMessage("Enter the receiving device's private local IP address first.");
+                    } else {
+                        sendQueuedFiles(host, 45821, device.deviceId);
+                    }
+                }));
                 item.addView(action("Remove trust", false,
                         () -> confirmRemoveTrust(device.deviceId)));
                 card(content, item);
@@ -560,6 +590,21 @@ public class MainActivity extends Activity {
                 showMessage("Notification permission is needed to show persistent transfer status. Enable it to start receiving.");
             }
         }
+    }
+
+    private void sendQueuedFiles(String host, int port, String peerId) {
+        if (queuedUris.isEmpty()) {
+            Toast.makeText(this, "Choose files before sending.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!serviceBound || transferService == null) {
+            showMessage("Receiving service connection is not ready. Try again.");
+            return;
+        }
+        for (Uri uri : new ArrayList<>(queuedUris)) {
+            transferService.sendFile(host, port, peerId, uri, displayName(uri));
+        }
+        Toast.makeText(this, "Queued files for secure local transfer.", Toast.LENGTH_LONG).show();
     }
 
     private void sendQueuedFiles(DeviceDiscovery.Peer peer) {
