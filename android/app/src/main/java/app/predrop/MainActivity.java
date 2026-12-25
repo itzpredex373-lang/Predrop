@@ -470,7 +470,9 @@ public class MainActivity extends Activity {
                 gap(content, 10);
             }
         } catch (Exception ignored) { }
+        String previousManualIp = manualPeerIpField == null ? "" : manualPeerIpField.getText().toString();
         manualPeerIpField = new android.widget.EditText(this);
+        manualPeerIpField.setText(previousManualIp);
         manualPeerIpField.setSingleLine(true);
         manualPeerIpField.setTextColor(WHITE);
         manualPeerIpField.setHintTextColor(MUTED);
