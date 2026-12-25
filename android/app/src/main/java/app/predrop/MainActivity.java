@@ -225,14 +225,17 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void addUri(Uri uri) {
-        if (uri == null || queuedUris.contains(uri)) return;
+    private boolean addUri(Uri uri) {
+        if (uri == null) return false;
+        if (queuedUris.contains(uri)) return true;
         try {
             if (pendingQueue != null) pendingQueue.add(uri);
             queuedUris.add(uri);
+            return true;
         } catch (RuntimeException e) {
             Toast.makeText(this, "Could not add file to Predrop's queue: " + e.getMessage(),
                     Toast.LENGTH_LONG).show();
+            return false;
         }
     }
 
@@ -833,10 +836,14 @@ public class MainActivity extends Activity {
                 getContentResolver().releasePersistableUriPermission(
                         treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 runOnUiThread(() -> {
-                    addUri(Uri.fromFile(archive));
+                    boolean added = addUri(Uri.fromFile(archive));
                     currentPage = "Send";
                     render();
-                    Toast.makeText(this, "Folder added as a ZIP file.", Toast.LENGTH_LONG).show();
+                    if (added) {
+                        Toast.makeText(this, "Folder added as a ZIP file.", Toast.LENGTH_LONG).show();
+                    } else {
+                        archive.delete();
+                    }
                 });
             } catch (Exception e) {
                 try { getContentResolver().releasePersistableUriPermission(
