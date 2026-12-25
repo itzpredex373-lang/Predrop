@@ -8,7 +8,6 @@ import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -31,18 +30,16 @@ import app.predrop.security.PairingTicket;
 import app.predrop.security.PairingTicketReplayStore;
 import app.predrop.security.TrustedDeviceStore;
 
-/** Reciprocal QR pairing: both devices scan, compare a code, authenticate and explicitly approve. */
+/** Secure QR pairing with automatic code verification and explicit Add Trusted Device approval. */
 public final class PairingActivity extends Activity {
     private static final int SCAN_QR = 73;
     private static final int PAIRING_PORT = 45822;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView status;
-    private TextView codeLabel;
     private TextView localAddressLabel;
     private ImageView qrImage;
     private PairingAdvertiser pairingAdvertiser;
     private PairingDeviceDiscovery pairingDiscovery;
-    private EditText confirmationInput;
     private Button createButton;
     private Button scanButton;
     private Button waitButton;
@@ -56,7 +53,6 @@ public final class PairingActivity extends Activity {
     private boolean serverRole;
     private boolean authenticated;
     private String localId;
-    private String confirmationCode;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -110,12 +106,6 @@ public final class PairingActivity extends Activity {
         qrParams.topMargin = dp(12);
         root.addView(qrImage, qrParams);
 
-        codeLabel = new TextView(this);
-        codeLabel.setTextColor(Color.rgb(116, 224, 189));
-        codeLabel.setTextSize(22);
-        codeLabel.setGravity(Gravity.CENTER);
-        root.addView(codeLabel);
-
         waitButton = button("Waiting for partner…", () -> waitForPartner());
         root.addView(waitButton);
         waitButton.setVisibility(android.view.View.GONE);
@@ -123,14 +113,7 @@ public final class PairingActivity extends Activity {
         root.addView(connectButton);
         connectButton.setVisibility(android.view.View.GONE);
 
-        confirmationInput = new EditText(this);
-        confirmationInput.setSingleLine(true);
-        confirmationInput.setHint("Compare this code on both devices");
-        confirmationInput.setTextColor(Color.WHITE);
-        confirmationInput.setHintTextColor(Color.GRAY);
-        root.addView(confirmationInput);
-
-        trustButton = button("Approve & trust device", () -> approveAndTrust());
+        trustButton = button("Add trusted device", () -> confirmAddTrustedDevice());
         root.addView(trustButton);
         rejectButton = button("Reject pairing", () -> rejectPairing());
         root.addView(rejectButton);
@@ -192,8 +175,6 @@ public final class PairingActivity extends Activity {
 
     private void showTicket(PairingTicket ticket, String message) throws Exception {
         qrImage.setImageBitmap(QrCodeGenerator.create(ticket.encode(), 760));
-        confirmationCode = ticket.confirmationCode();
-        codeLabel.setText("Confirmation code: " + confirmationCode);
         status.setText(message);
     }
 
@@ -236,7 +217,6 @@ public final class PairingActivity extends Activity {
                 serverRole = false;
                 coordinator = new PairingApprovalCoordinator(peerTicket, System.currentTimeMillis());
                 confirmationCode = peerTicket.confirmationCode();
-                codeLabel.setText("Confirmation code: " + confirmationCode);
                 qrImage.setImageBitmap(null);
                 status.setText("Pairing with @" + peerTicket.displayName
                         + ". Finding this username nearby… Both devices must show the same code.");
@@ -328,17 +308,29 @@ public final class PairingActivity extends Activity {
             rejectButton.setEnabled(true);
             waitButton.setEnabled(false);
             connectButton.setEnabled(false);
-            confirmationInput.setText(confirmationCode);
-            status.setText("Secure connection established. Compare the code on both devices, then tap Approve & trust.");
+            status.setText("Secure connection established. Tap Add trusted device to save this device.");
         } catch (Exception e) {
             established.close();
             showError("Could not complete pairing authentication: " + e.getMessage());
         }
     }
 
-    private void approveAndTrust() {
+    private void confirmAddTrustedDevice() {
         if (!authenticated || session == null || coordinator == null) return;
-        String supplied = confirmationInput.getText().toString().trim();
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Add trusted device?")
+                .setMessage("Add @" + (peerTicket == null ? "Predrop device" : peerTicket.displayName)
+                        + " to your trusted devices?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Yes, add device", (dialog, which) -> approveAndTrust())
+                .show();
+    }
+
+    private void approveAndTrust() {
+        if (!authenticated || session == null || coordinator == null || peerTicket == null) return;
+        final String supplied;
+        try { supplied = peerTicket.confirmationCode(); }
+        catch (Exception e) { showError("Could not verify secure pairing: " + e.getMessage()); return; }
         try {
             coordinator.approveLocally(supplied, System.currentTimeMillis());
         } catch (Exception e) {
@@ -371,7 +363,9 @@ public final class PairingActivity extends Activity {
 
     private void rejectPairing() {
         if (session != null && authenticated) {
-            String code = confirmationInput.getText().toString().trim();
+            String code;
+            try { code = peerTicket == null ? "" : peerTicket.confirmationCode(); }
+            catch (Exception ignored) { code = ""; }
             worker.execute(() -> {
                 try { PairingApprovalExchange.exchange(session, code, false); }
                 catch (Exception ignored) { }
