@@ -26,6 +26,9 @@ public final class TransferProtocol {
         /** Called on the transfer worker thread. Implementations should marshal UI and wait for a decision. */
         boolean approve(IncomingTransferRequests.Request request) throws Exception;
     }
+    public interface ProgressListener {
+        void onProgress(long transferred, long total);
+    }
 
     public static final class RemoteRevocationException extends IOException {
         public RemoteRevocationException() { super("The remote device revoked this trust relationship."); }
@@ -51,11 +54,17 @@ public final class TransferProtocol {
 
     public static Result sendOne(Context context, AuthenticatedTlsSession session,
                                  Uri source, String requestedName) throws Exception {
-        return sendOne(context, session, source, requestedName, new TransferControl());
+        return sendOne(context, session, source, requestedName, new TransferControl(), null);
     }
 
     public static Result sendOne(Context context, AuthenticatedTlsSession session,
                                  Uri source, String requestedName, TransferControl control) throws Exception {
+        return sendOne(context, session, source, requestedName, control, null);
+    }
+
+    public static Result sendOne(Context context, AuthenticatedTlsSession session,
+                                 Uri source, String requestedName, TransferControl control,
+                                 ProgressListener progress) throws Exception {
         if (control == null) throw new IllegalArgumentException("Transfer control is required.");
         if (context == null || session == null || source == null) throw new IllegalArgumentException("Missing transfer input.");
         String name = validateName(requestedName);
@@ -88,6 +97,7 @@ public final class TransferProtocol {
                 session.sendChunk(buffer, 0, count);
                 digest.update(buffer, 0, count);
                 sent += count;
+                if (progress != null) progress.onProgress(sent, expectedSize);
             }
         }
         if (sent != expectedSize) throw new IOException("Source file size changed during transfer.");
@@ -112,13 +122,22 @@ public final class TransferProtocol {
                                     IncomingTransferRequests requestStore, ApprovalHandler approval,
                                     long remainingQuota) throws Exception {
         return receiveOne(context, session, destinationDirectory, trustedStore, requestStore,
-                approval, remainingQuota, new TransferControl());
+                approval, remainingQuota, new TransferControl(), null);
     }
 
     public static Result receiveOne(Context context, AuthenticatedTlsSession session,
                                     File destinationDirectory, TrustedDeviceStore trustedStore,
                                     IncomingTransferRequests requestStore, ApprovalHandler approval,
                                     long remainingQuota, TransferControl control) throws Exception {
+        return receiveOne(context, session, destinationDirectory, trustedStore, requestStore,
+                approval, remainingQuota, control, null);
+    }
+
+    public static Result receiveOne(Context context, AuthenticatedTlsSession session,
+                                    File destinationDirectory, TrustedDeviceStore trustedStore,
+                                    IncomingTransferRequests requestStore, ApprovalHandler approval,
+                                    long remainingQuota, TransferControl control,
+                                    ProgressListener progress) throws Exception {
         if (control == null) throw new IllegalArgumentException("Transfer control is required.");
         if (context == null || session == null || destinationDirectory == null
                 || requestStore == null || approval == null) {
@@ -205,6 +224,7 @@ public final class TransferProtocol {
                     output.write(chunk);
                     digest.update(chunk);
                     received += chunk.length;
+                    if (progress != null) progress.onProgress(received, size);
                 }
                 output.flush();
                 output.getFD().sync();
@@ -255,6 +275,15 @@ public final class TransferProtocol {
                                           Uri treeUri, TrustedDeviceStore trustedStore,
                                           IncomingTransferRequests requestStore, ApprovalHandler approval,
                                           long remainingQuota, TransferControl control) throws Exception {
+        return receiveOneToTree(context, session, treeUri, trustedStore, requestStore,
+                approval, remainingQuota, control, null);
+    }
+
+    public static Result receiveOneToTree(Context context, AuthenticatedTlsSession session,
+                                          Uri treeUri, TrustedDeviceStore trustedStore,
+                                          IncomingTransferRequests requestStore, ApprovalHandler approval,
+                                          long remainingQuota, TransferControl control,
+                                          ProgressListener progress) throws Exception {
         if (context == null || session == null || treeUri == null || requestStore == null
                 || approval == null || control == null) {
             throw new IllegalArgumentException("Missing SAF receive parameters.");
@@ -340,6 +369,7 @@ public final class TransferProtocol {
                     output.write(chunk);
                     digest.update(chunk);
                     received += chunk.length;
+                    if (progress != null) progress.onProgress(received, size);
                 }
                 output.flush();
             }
