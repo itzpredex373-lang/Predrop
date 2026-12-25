@@ -154,9 +154,15 @@ public final class TrustedPeerServer implements AutoCloseable {
     }
 
     public void closeSessionsForPeer(String peerId) {
+        closeSessionsForPeer(peerId, null);
+    }
+
+    public void closeSessionsForPeer(String peerId, AuthenticatedTlsSession except) {
         Set<AuthenticatedTlsSession> sessions = activeSessions.get(peerId);
         if (sessions == null) return;
-        for (AuthenticatedTlsSession session : new ArrayList<>(sessions)) session.close();
+        for (AuthenticatedTlsSession active : new ArrayList<>(sessions)) {
+            if (active != except) active.close();
+        }
     }
 
     private String identifyPeer(SSLSocket socket) throws Exception {
