@@ -34,7 +34,8 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add cooperative pause, resume, and cancel controls.
 - [x] Add authenticated remote trust revocation and close active sessions for the revoked peer.
 - [x] Add progress, speed, and ETA reporting.
-- [ ] Add retry and safe resume after a connection drop.
+- [x] Allow retry from the persistent send queue after a failed transfer.
+- [ ] Add safe resume from the last verified offset after a connection drop.
 - [x] Add bounded persistent transfer history.
 - [x] Add cleanup for stale temporary partials and unqueued private share imports.
 - [x] Add user-selected SAF receive-folder support.
