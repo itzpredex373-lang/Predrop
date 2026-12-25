@@ -27,6 +27,7 @@ import app.predrop.transfer.PendingFileQueue;
 import app.predrop.transfer.TransferForegroundService;
 import app.predrop.transfer.IncomingTransferRequests;
 import app.predrop.transfer.TransferProtocol;
+import app.predrop.transfer.ReceiveLocationStore;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +45,7 @@ public class MainActivity extends Activity {
     private static final int WHITE = Color.WHITE;
     private static final int PICK_FILES = 101;
     private static final int REQUEST_NOTIFICATIONS = 102;
+    private static final int PICK_RECEIVE_FOLDER = 103;
 
     private final List<Uri> queuedUris = new ArrayList<>();
     private TrustedDeviceStore trustedStore;
@@ -498,6 +500,16 @@ public class MainActivity extends Activity {
                 14, WHITE, false));
         card(content, label("Storage\nFiles are selected through Android's system document picker.",
                 14, WHITE, false));
+        android.net.Uri receiveTree = new ReceiveLocationStore(this).getTreeUri();
+        String receiveFolderName = "App Downloads (default)";
+        if (receiveTree != null) {
+            androidx.documentfile.provider.DocumentFile folder =
+                    androidx.documentfile.provider.DocumentFile.fromTreeUri(this, receiveTree);
+            if (folder != null && folder.getName() != null) receiveFolderName = folder.getName();
+        }
+        content.addView(label("Receive folder: " + receiveFolderName, 13, MUTED, false));
+        gap(content, 8);
+        content.addView(action("Choose receive folder", false, this::openReceiveFolderPicker), params(-2));
         content.addView(label("Version 0.1.0 • Development build", 12, MUTED, false));
     }
 
@@ -536,8 +548,28 @@ public class MainActivity extends Activity {
         startActivityForResult(intent, PICK_FILES);
     }
 
+    private void openReceiveFolderPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, PICK_RECEIVE_FOLDER);
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_RECEIVE_FOLDER && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            try {
+                int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                getContentResolver().takePersistableUriPermission(data.getData(), flags);
+                new ReceiveLocationStore(this).setTreeUri(data.getData());
+                Toast.makeText(this, "Receive folder saved.", Toast.LENGTH_LONG).show();
+                render();
+            } catch (Exception e) {
+                showMessage("Could not save receive folder: " + e.getMessage());
+            }
+            return;
+        }
         if (requestCode != PICK_FILES || resultCode != RESULT_OK || data == null) return;
         try {
             if (data.getClipData() != null) {
