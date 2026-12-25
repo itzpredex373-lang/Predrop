@@ -27,7 +27,7 @@ public final class DeviceAdvertiser {
         service.setServiceName("Predrop-" + shortId);
         service.setServiceType(DeviceDiscovery.SERVICE_TYPE);
         service.setPort(port);
-        service.setAttribute("deviceId", id);
+        service.setAttribute("deviceId", id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
         registration = new NsdManager.RegistrationListener() {
             @Override public void onRegistrationFailed(NsdServiceInfo info, int errorCode) {
