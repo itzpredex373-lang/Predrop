@@ -128,9 +128,10 @@ public class MainActivity extends Activity {
                             && !pendingQueue.getAll().contains(result.sourceUri)) {
                         queuedUris.remove(result.sourceUri);
                     }
-                    Toast.makeText(MainActivity.this,
-                            (result.duplicate ? "Already received on this device: "
-                                    : (incoming ? "Received " : "Sent ")) + result.fileName,
+                    String completionMessage = result.duplicate
+                            ? (incoming ? "Already received on this device: " : "Already exists on receiving device: ")
+                            : (incoming ? "Received " : "Sent ");
+                    Toast.makeText(MainActivity.this, completionMessage + result.fileName,
                             Toast.LENGTH_LONG).show();
                     if ("Transfers".equals(currentPage) || "Send".equals(currentPage)
                             || "Home".equals(currentPage)) render();
