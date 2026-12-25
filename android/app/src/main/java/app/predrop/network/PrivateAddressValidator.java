@@ -17,9 +17,8 @@ public final class PrivateAddressValidator {
             InetAddress address = InetAddress.getByName(value);
             if (!(address instanceof Inet6Address)) return false;
             byte[] b = address.getAddress();
-            boolean uniqueLocal = (b[0] & 0xfe) == 0xfc; // fc00::/7
-            boolean linkLocal = (b[0] & 0xff) == 0xfe && (b[1] & 0xc0) == 0x80; // fe80::/10
-            return uniqueLocal || linkLocal;
+            // ULA has unambiguous local routing. Link-local IPv6 needs an interface scope.
+            return (b[0] & 0xfe) == 0xfc; // fc00::/7
         } catch (Exception ignored) {
             return false;
         }
@@ -30,7 +29,8 @@ public final class PrivateAddressValidator {
         if (parts.length != 4) return false;
         int[] octets = new int[4];
         for (int i = 0; i < 4; i++) {
-            if (parts[i].isEmpty() || parts[i].length() > 3) return false;
+            if (parts[i].isEmpty() || parts[i].length() > 3
+                    || (parts[i].length() > 1 && parts[i].charAt(0) == '0')) return false;
             for (int j = 0; j < parts[i].length(); j++) {
                 char ch = parts[i].charAt(j);
                 if (ch < '0' || ch > '9') return false;
