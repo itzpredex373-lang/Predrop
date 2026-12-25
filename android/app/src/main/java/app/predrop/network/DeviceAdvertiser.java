@@ -5,6 +5,7 @@ import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 
 import app.predrop.security.InstallationIdentityStore;
+import app.predrop.security.DeviceProfileStore;
 
 /** Publishes the Predrop TCP endpoint for local-network discovery. */
 public final class DeviceAdvertiser {
@@ -25,6 +26,8 @@ public final class DeviceAdvertiser {
         String shortId = id.replace("-", "").substring(0, 8);
         NsdServiceInfo service = new NsdServiceInfo();
         service.setServiceName("Predrop-" + shortId);
+        String displayName = new DeviceProfileStore(context).getDisplayName();
+        service.setAttribute("deviceName", displayName.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         service.setServiceType(DeviceDiscovery.SERVICE_TYPE);
         service.setPort(port);
         service.setAttribute("deviceId", id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
