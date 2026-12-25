@@ -1,6 +1,7 @@
 package app.predrop.network;
 
 import java.net.Socket;
+import java.net.InetAddress;
 import java.security.MessageDigest;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
