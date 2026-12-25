@@ -1,46 +1,47 @@
 # Predrop
 
-**Simple, free file sharing between Android and Windows.**
+**Simple, free local-network file sharing for Android and Windows.**
 
-Predrop is designed for direct transfers over a reachable local network. No account, cloud storage, or internet connection is needed when both devices can reach each other.
+Predrop is designed for direct transfers over a reachable local network. No account, cloud storage, subscription, or internet connection is required when both devices can reach each other.
 
-## Simple user experience
+## Current development status
 
-1. Open Predrop on both devices.
-2. Pick the nearby device, scan its QR code, or enter its local IP.
-3. Select files or share them to Predrop from another app.
-4. The receiving device chooses **Accept** or **Reject**.
-5. Watch transfer progress and verify the completed files.
+Android source implementation is in progress. Pairing, pinned TLS sessions, local discovery, file streaming, receive approval, SHA-256 verification, progress reporting, a persistent queue, and SAF receive folders have source modules committed. The Android app has not yet been built or tested on a physical device. Windows implementation has not started.
 
-The interface should stay minimal: nearby devices, send/receive, transfer progress, and settings. Avoid clutter and unnecessary dashboards.
+Do not treat this repository as a release-ready APK or EXE.
 
-## Core features
+## Android features implemented in source
 
-- Android ↔ Windows two-way transfers.
-- Multiple files and folders.
-- Wi-Fi and Android hotspot support when peer-to-peer connectivity is available.
-- QR pairing and manual IP fallback.
-- Receiver consent, with optional auto-accept for trusted paired devices.
-- Transfer progress, retry/resume, and SHA-256 integrity checks.
-- Android share-sheet integration.
-- Windows system-tray experience and, in a later milestone, File Explorer context-menu integration.
+- Native Android screens: Home, Send, Transfers, Devices, and Settings.
+- Android share-sheet intake for single and multiple files.
+- SAF multi-file selection and persistent send queue.
+- SAF folder selection packaged as a ZIP archive; received archives are never auto-extracted.
+- Reciprocal QR pairing with short-lived, single-use tickets and two-sided user approval.
+- Mutual certificate-pinned TLS and authenticated trusted-device reconnection.
+- Predrop-only local network discovery, plus manual private-IP fallback.
+- Trusted-device list, per-device Auto Accept (off by default), and best-effort remote trust revocation.
+- Incoming Accept/Reject notifications and receiver consent.
+- Bounded streaming, SHA-256 verification, temporary-file finalization, progress/speed/ETA, pause/resume/cancel during a live session.
+- User-selected SAF receive folder and persistent transfer history.
+- Bounded worker queues, per-peer request rate limits, and cleanup of stale Predrop temporary files.
 
-## Platform plan
+## Still pending before Android release
 
-- **Android:** Kotlin app, native share intents, and a foreground transfer service.
-- **Windows:** .NET background service and a lightweight tray app.
-- **Shared protocol:** local device discovery, secure pairing, and chunked file transfer.
+- Safe resume from the last verified offset after a connection drops.
+- Runtime verification of pairing, reconnect, transfer, cancellation, Auto Accept, and remote revocation.
+- Unit-test execution, static analysis, dependency/license review, and real-device performance tests.
+- Further UI, error-state, accessibility, and resource-limit review.
+
+## Windows plan
+
+Windows development starts only after the Android APK is complete, built, installed, and successfully tested by the user. The planned Windows client uses .NET, Windows Credential Manager/DPAPI, a background receive service, a tray UI, and Explorer “Send to Predrop” integration.
 
 ## Network limitations
 
-Both devices need a working network path to each other. Some routers and hotspots enable client isolation, which blocks device-to-device connections. USB tethering is usable only when the operating systems expose a reachable local network interface.
+Both devices need a working network path to each other. Some routers and hotspots enable client isolation, which blocks device-to-device connections. USB tethering is usable only when the operating systems expose a reachable private local interface.
 
-## MVP roadmap
+## Build policy
 
-1. Define the transfer protocol and security model.
-2. Build the local transfer engine with pairing, progress, and checksum verification.
-3. Build the Android sender/receiver and share-sheet flow.
-4. Build the Windows sender/receiver and tray app.
-5. Test real transfers, then add resume/retry and native Explorer integration.
-
-**First release target:** reliable two-way Android ↔ Windows file transfer over the same reachable Wi-Fi or hotspot, with a clean and simple UI.
+- Do not build an APK while Android features or release gates are incomplete.
+- Do not start Windows packaging before the Android APK has passed user testing.
+- The current GitHub Actions workflow is manual-only; no automatic build is triggered by pushes.
