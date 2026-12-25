@@ -144,7 +144,13 @@ public final class TransferForegroundService extends Service {
             @Override public void onAuthenticatedSession(
                     TrustedDeviceStore.TrustedDevice peer,
                     app.predrop.network.AuthenticatedTlsSession session) {
-                transferWorkers.execute(() -> receiveFromPeer(peer, session));
+                try {
+                    transferWorkers.execute(() -> receiveFromPeer(peer, session));
+                } catch (java.util.concurrent.RejectedExecutionException rejected) {
+                    // Close the authenticated socket if the bounded worker queue is full.
+                    try { session.close(); } catch (Exception ignored) { }
+                    notifyError("Predrop is busy receiving other transfers. Try again shortly.");
+                }
             }
             @Override public void onRejectedConnection(String reason) {
                 notifyError("A local connection was rejected: " + reason);
@@ -181,7 +187,10 @@ public final class TransferForegroundService extends Service {
         acquireTransferWakeLock();
         try {
             sendWorkers.execute(() -> {
-            try (app.predrop.network.AuthenticatedTlsSession session =
+            try {
+                // A queued job may be cancelled before its worker starts; do not open a socket then.
+                control.checkpoint();
+                try (app.predrop.network.AuthenticatedTlsSession session =
                          new TrustedPeerClient(this, trustedStore).connect(host, port, peerId)) {
                 control.setCancelAction(session::close);
                 TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control,
@@ -191,6 +200,7 @@ public final class TransferForegroundService extends Service {
                 deleteImportedShare(source);
                 ServiceListener callback = listener;
                 if (callback != null) main.post(() -> callback.onTransferCompleted(result, false));
+                }
             } catch (Exception e) {
                 notifyError("Send failed: " + e.getMessage());
             } finally {
