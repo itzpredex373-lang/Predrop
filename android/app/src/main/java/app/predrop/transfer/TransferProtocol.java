@@ -1,0 +1,230 @@
+package app.predrop.transfer;
+
+import android.content.ContentResolver;
+import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.util.UUID;
+
+import app.predrop.network.AuthenticatedTlsSession;
+import app.predrop.security.IncomingRequestPolicy;
+import app.predrop.security.TrustedDeviceStore;
+
+/** One-file offer/consent/stream/verify/finalize protocol over an authenticated TLS session. */
+public final class TransferProtocol {
+    public interface ApprovalHandler {
+        /** Called on the transfer worker thread. Implementations should marshal UI and wait for a decision. */
+        boolean approve(IncomingTransferRequests.Request request) throws Exception;
+    }
+
+    public static final class Result {
+        public final String fileName;
+        public final long bytes;
+        public final String sha256;
+        public final File savedFile;
+        private Result(String name, long bytes, String sha256, File file) {
+            this.fileName = name; this.bytes = bytes; this.sha256 = sha256; this.savedFile = file;
+        }
+    }
+
+    private static final int BUFFER_SIZE = 64 * 1024;
+    private TransferProtocol() { }
+
+    public static Result sendOne(Context context, AuthenticatedTlsSession session,
+                                 Uri source, String requestedName) throws Exception {
+        if (context == null || session == null || source == null) throw new IllegalArgumentException("Missing transfer input.");
+        String name = validateName(requestedName);
+        long expectedSize = querySize(context.getContentResolver(), source);
+        if (expectedSize < 0) throw new IOException("File size is unavailable; this file cannot be sent safely.");
+
+        JSONObject offer = new JSONObject();
+        offer.put("type", "offer");
+        offer.put("name", name);
+        offer.put("size", expectedSize);
+        offer.put("transferId", UUID.randomUUID().toString());
+        sendControl(session, offer);
+
+        JSONObject decision = receiveControl(session);
+        if (!"accept".equals(decision.optString("type"))) {
+            throw new IOException("Receiver rejected the transfer.");
+        }
+
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        long sent = 0;
+        byte[] buffer = new byte[BUFFER_SIZE];
+        ContentResolver resolver = context.getContentResolver();
+        try (InputStream input = resolver.openInputStream(source)) {
+            if (input == null) throw new IOException("Could not open selected file.");
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count == 0) continue;
+                if (sent > expectedSize - count) throw new IOException("Source file changed during transfer.");
+                session.sendChunk(buffer, 0, count);
+                digest.update(buffer, 0, count);
+                sent += count;
+            }
+        }
+        if (sent != expectedSize) throw new IOException("Source file size changed during transfer.");
+        session.sendChunk(new byte[0], 0, 0); // End-of-file marker.
+        JSONObject finish = new JSONObject();
+        finish.put("type", "finish");
+        finish.put("size", sent);
+        finish.put("sha256", TransferStreams.toHex(digest.digest()));
+        sendControl(session, finish);
+
+        JSONObject acknowledgement = receiveControl(session);
+        if (!"complete".equals(acknowledgement.optString("type"))
+                || acknowledgement.optLong("size", -1) != sent
+                || !finish.optString("sha256").equals(acknowledgement.optString("sha256"))) {
+            throw new IOException("Receiver did not confirm file integrity.");
+        }
+        return new Result(name, sent, finish.getString("sha256"), null);
+    }
+
+    public static Result receiveOne(Context context, AuthenticatedTlsSession session,
+                                    File destinationDirectory, TrustedDeviceStore trustedStore,
+                                    IncomingTransferRequests requestStore, ApprovalHandler approval,
+                                    long remainingQuota) throws Exception {
+        if (context == null || session == null || destinationDirectory == null
+                || requestStore == null || approval == null) {
+            throw new IllegalArgumentException("Missing receive parameters.");
+        }
+        JSONObject offer = receiveControl(session);
+        if (!"offer".equals(offer.optString("type"))) throw new IOException("Invalid transfer offer.");
+        String name = validateName(offer.optString("name"));
+        long size = offer.optLong("size", -1);
+        String transferId = offer.optString("transferId");
+        if (size < 0 || size > remainingQuota || !transferId.matches("[A-Za-z0-9-]{1,64}")) {
+            sendDecision(session, false);
+            throw new IOException("File exceeds the available receive quota or has invalid metadata.");
+        }
+        if (!destinationDirectory.exists() && !destinationDirectory.mkdirs()) {
+            sendDecision(session, false);
+            throw new IOException("Could not prepare the destination folder.");
+        }
+        if (!destinationDirectory.isDirectory() || !destinationDirectory.canWrite()) {
+            sendDecision(session, false);
+            throw new IOException("Destination folder is not writable.");
+        }
+        File finalFile = SafeDestination.resolve(destinationDirectory, name);
+        IncomingTransferRequests.Request request = requestStore.create(
+                session.getPeerDeviceId(), session.getPeerDeviceId(), name, size,
+                System.currentTimeMillis());
+
+        IncomingRequestPolicy.Decision policy = IncomingRequestPolicy.evaluate(
+                trustedStore, session.getPeerDeviceId(), true, size, remainingQuota,
+                destinationDirectory.canWrite(), finalFile.getParentFile().equals(destinationDirectory.getCanonicalFile()),
+                true);
+        boolean accepted;
+        if (policy == IncomingRequestPolicy.Decision.REJECT) {
+            accepted = false;
+        } else if (policy == IncomingRequestPolicy.Decision.AUTO_ACCEPT_ELIGIBLE) {
+            accepted = true;
+        } else {
+            accepted = approval.approve(request);
+        }
+
+        if (!accepted) {
+            requestStore.reject(request.requestId, System.currentTimeMillis());
+            sendDecision(session, false);
+            throw new IOException("Receiver rejected the transfer.");
+        }
+        requestStore.accept(request.requestId, System.currentTimeMillis());
+        sendDecision(session, true);
+
+        File temporary = SafeDestination.temporarySibling(finalFile, transferId);
+        if (temporary.exists()) throw new IOException("A temporary transfer file already exists.");
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        long received = 0;
+        boolean finalized = false;
+        try {
+            try (FileOutputStream output = new FileOutputStream(temporary, false)) {
+                while (true) {
+                    byte[] chunk = session.receiveChunk();
+                    if (chunk == null) throw new IOException("Connection ended before file completed.");
+                    if (chunk.length == 0) break;
+                    if (received > size - chunk.length) throw new IOException("Received more bytes than offered.");
+                    output.write(chunk);
+                    digest.update(chunk);
+                    received += chunk.length;
+                }
+                output.flush();
+                output.getFD().sync();
+            }
+
+            JSONObject finish = receiveControl(session);
+            String actualHash = TransferStreams.toHex(digest.digest());
+            if (!"finish".equals(finish.optString("type"))
+                    || finish.optLong("size", -1) != size
+                    || received != size
+                    || !actualHash.equalsIgnoreCase(finish.optString("sha256"))) {
+                throw new IOException("File size or SHA-256 verification failed.");
+            }
+            if (finalFile.exists()) throw new IOException("Destination file already exists.");
+            if (!finalFile.createNewFile()) throw new IOException("Could not reserve destination file.");
+            if (!temporary.renameTo(finalFile)) {
+                finalFile.delete();
+                throw new IOException("Could not atomically finalize received file.");
+            }
+            finalized = true;
+
+            JSONObject complete = new JSONObject();
+            complete.put("type", "complete");
+            complete.put("size", received);
+            complete.put("sha256", actualHash);
+            sendControl(session, complete);
+            return new Result(name, received, actualHash, finalFile);
+        } finally {
+            if (!finalized && temporary.exists()) temporary.delete();
+        }
+    }
+
+    private static void sendDecision(AuthenticatedTlsSession session, boolean accepted) throws Exception {
+        JSONObject reply = new JSONObject();
+        reply.put("type", accepted ? "accept" : "reject");
+        sendControl(session, reply);
+    }
+
+    private static void sendControl(AuthenticatedTlsSession session, JSONObject value) throws Exception {
+        byte[] bytes = value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (bytes.length == 0 || bytes.length > 16 * 1024) throw new IOException("Invalid transfer control message.");
+        session.sendChunk(bytes, 0, bytes.length);
+    }
+
+    private static JSONObject receiveControl(AuthenticatedTlsSession session) throws Exception {
+        byte[] bytes = session.receiveChunk();
+        if (bytes == null || bytes.length == 0 || bytes.length > 16 * 1024)
+            throw new IOException("Missing or invalid transfer control message.");
+        try { return new JSONObject(new String(bytes, java.nio.charset.StandardCharsets.UTF_8)); }
+        catch (JSONException e) { throw new IOException("Malformed transfer control message.", e); }
+    }
+
+    private static long querySize(ContentResolver resolver, Uri uri) {
+        try (Cursor cursor = resolver.query(uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.SIZE);
+                if (index >= 0 && !cursor.isNull(index)) return cursor.getLong(index);
+            }
+        } catch (Exception ignored) { }
+        return -1;
+    }
+
+    private static String validateName(String value) throws IOException {
+        if (value == null || value.trim().isEmpty() || value.length() > 255
+                || value.equals(".") || value.equals("..") || value.contains("/")
+                || value.contains("\\") || value.matches(".*[\\p{Cntrl}].*")) {
+            throw new IOException("Unsafe file name.");
+        }
+        return value.trim();
+    }
+}
