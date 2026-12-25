@@ -107,6 +107,7 @@ public final class TransferForegroundService extends Service {
     }
 
     public void setListener(ServiceListener callback) { listener = callback; }
+    public boolean isListening() { return listening; }
 
     public synchronized void startListening() throws Exception {
         if (listening) return;
