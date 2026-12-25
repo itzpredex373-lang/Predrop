@@ -3,6 +3,8 @@ name: Build Predrop
 # Manual-only: run after Android implementation and review are complete.
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 permissions:
   contents: read
@@ -11,6 +13,7 @@ jobs:
   android-validation-and-apk:
     name: Android tests, lint and debug APK
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
