@@ -23,6 +23,7 @@ import android.widget.TextView;
 import app.predrop.network.DeviceDiscovery;
 import app.predrop.pairing.PairingActivity;
 import app.predrop.security.TrustedDeviceStore;
+import app.predrop.security.DeviceProfileStore;
 import app.predrop.transfer.PendingFileQueue;
 import app.predrop.transfer.TransferForegroundService;
 import app.predrop.transfer.IncomingTransferRequests;
@@ -699,6 +700,30 @@ public class MainActivity extends Activity {
         content.addView(label("Receive folder: " + receiveFolderName, 13, MUTED, false));
         gap(content, 8);
         content.addView(action("Choose receive folder", false, this::openReceiveFolderPicker), params(-2));
+        content.addView(label("DEVICE NAME", 11, MINT, true));
+        gap(content, 8);
+        DeviceProfileStore profile = new DeviceProfileStore(this);
+        android.widget.EditText deviceNameField = new android.widget.EditText(this);
+        deviceNameField.setSingleLine(true);
+        deviceNameField.setTextColor(WHITE);
+        deviceNameField.setHintTextColor(MUTED);
+        deviceNameField.setHint("Name shown to nearby Predrop devices");
+        deviceNameField.setText(profile.getDisplayName());
+        content.addView(deviceNameField, params(dp(52)));
+        gap(content, 8);
+        content.addView(action("Save device name", true, () -> {
+            try {
+                profile.setDisplayName(deviceNameField.getText().toString());
+                Toast.makeText(this, "Device name saved. Refresh discovery on other devices to see it.",
+                        Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                showMessage("Could not save device name: " + e.getMessage());
+            }
+        }), params(-2));
+        gap(content, 16);
+        content.addView(label("The device name is only a display label. Predrop still identifies devices using their installation identity and authenticated credentials.",
+                12, MUTED, false));
+        gap(content, 12);
         content.addView(label("Version 0.1.0 • Development build", 12, MUTED, false));
     }
 
