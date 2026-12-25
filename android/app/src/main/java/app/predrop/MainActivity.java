@@ -100,10 +100,12 @@ public class MainActivity extends Activity {
                             .show();
                 }
                 @Override public void onTransferCompleted(TransferProtocol.Result result, boolean incoming) {
+                    if (!incoming && result.sourceUri != null) queuedUris.remove(result.sourceUri);
                     Toast.makeText(MainActivity.this,
                             (incoming ? "Received " : "Sent ") + result.fileName,
                             Toast.LENGTH_LONG).show();
-                    if ("Transfers".equals(currentPage)) render();
+                    if ("Transfers".equals(currentPage) || "Send".equals(currentPage)
+                            || "Home".equals(currentPage)) render();
                 }
                 @Override public void onTransferProgress(String jobId, app.predrop.transfer.TransferProgress.Snapshot progress) {
                     if ("Transfers".equals(currentPage)) render();
