@@ -1,37 +1,40 @@
 # Building Predrop
 
-## Automated builds
+## Important release gate
 
-The GitHub Actions workflow at `.github/workflows/build.yml` runs on pushes to `main`, pull requests, and manual dispatch.
+**Do not build or package the APK yet.** Android implementation is still in progress and has not been built or tested on a physical device. The project owner explicitly wants every Android feature completed and reviewed before the first APK build.
 
-It creates:
-- A debug Android APK using JDK 17, Android SDK, and Gradle 8.7.
-- A self-contained Windows x64 single-file application using .NET 8.
+Windows packaging must wait until the Android APK has been installed and successfully tested by the project owner.
 
-Open the repository's **Actions** tab, select the latest **Build Predrop** run, and download:
-- `Predrop-Android-APK`
-- `Predrop-Windows-x64`
+## GitHub Actions
 
-The Windows artifact contains the executable and any files emitted by .NET publish.
+The workflow at .github/workflows/build.yml is manual-only (workflow_dispatch). It currently contains an Android APK job; it does not run on pushes and it does not build a Windows EXE.
 
-## Local Android build
+Do not manually dispatch the workflow until the Android release gate in docs/ROADMAP.md is complete.
 
-Install JDK 17, Android SDK, and Gradle 8.7, then run from the `android` directory:
+## Android build environment
+
+The current Android project uses:
+- JDK 17
+- Android Gradle Plugin 8.6.1
+- Gradle 8.7
+- Android compile SDK 35
+- Android minimum SDK 23
+
+Once the release gate is approved, run the Android debug build from the android directory:
 
 ```sh
 gradle assembleDebug
 ```
 
-APK output: `android/app/build/outputs/apk/debug/app-debug.apk`
+Expected output: android/app/build/outputs/apk/debug/app-debug.apk
 
-## Local Windows build
+This command is intentionally not being run during feature implementation.
 
-Install the .NET 8 SDK on Windows:
+## Windows
 
-```powershell
-dotnet publish windows/Predrop.Desktop/Predrop.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/windows
-```
+The Windows directory currently contains only an early desktop shell. A functional Windows transfer service, tray workflow, Credential Manager integration, and Explorer context-menu integration are not complete. Do not package a Windows EXE before the Android APK has passed user testing.
 
-## Current limitations
+## Verification
 
-These are initial runnable UI shells. Device discovery, pairing, and actual network file transfer are not implemented yet. Do not treat these builds as a functional file-sharing release.
+A successful Gradle build alone is not release approval. The Android release gate also requires unit tests, static analysis, dependency/license review, security checks, transfer benchmarks, and real-device testing for pairing, reconnect, file transfer, cancellation, Auto Accept, and trust revocation.
