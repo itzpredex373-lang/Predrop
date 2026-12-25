@@ -27,6 +27,9 @@ public final class PairingTls {
                 identity.keyManagers(), scannedPeerTicket.copyCertificatePin());
         SSLSocket socket = PinnedTls.connect(tls, host, port);
         try {
+            if (scannedPeerTicket.isExpired(System.currentTimeMillis())) {
+                throw new java.security.GeneralSecurityException("Pairing ticket expired during connection.");
+            }
             return AuthenticatedTlsSession.asClient(socket, localDeviceId,
                     scannedPeerTicket.deviceId,
                     scannedPeerTicket.copySecretForPairingProtocol(), replayGuard);
@@ -58,6 +61,9 @@ public final class PairingTls {
                 socket.setSoTimeout(10_000);
                 PinnedTls.configureServerSocket(socket);
                 socket.startHandshake();
+                if (scannedPeerTicket.isExpired(System.currentTimeMillis())) {
+                    throw new java.security.GeneralSecurityException("Pairing ticket expired during connection.");
+                }
                 return AuthenticatedTlsSession.asServer(socket, localDeviceId,
                         scannedPeerTicket.deviceId,
                         scannedPeerTicket.copySecretForPairingProtocol(), replayGuard);
