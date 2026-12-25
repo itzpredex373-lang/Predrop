@@ -44,6 +44,8 @@ public final class TrustedPeerServer implements AutoCloseable {
     private final LocalTlsIdentity localIdentity;
     private final HandshakeReplayGuard replayGuard = new HandshakeReplayGuard();
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private final java.util.concurrent.atomic.AtomicInteger activeSessionCount =
+            new java.util.concurrent.atomic.AtomicInteger();
     private final List<SSLServerSocket> servers = Collections.synchronizedList(new ArrayList<>());
     private final Map<String, Set<AuthenticatedTlsSession>> activeSessions = new ConcurrentHashMap<>();
     private final ExecutorService workers = Executors.newCachedThreadPool();
@@ -116,7 +118,10 @@ public final class TrustedPeerServer implements AutoCloseable {
                     session.close();
                     throw new SecurityException("Trusted peer record was removed.");
                 }
-                registerSession(peer.deviceId, session);
+                if (!registerSession(peer.deviceId, session)) {
+                    session.close();
+                    throw new SecurityException("Predrop concurrent session limit reached.");
+                }
                 socket = null; // Ownership moves to AuthenticatedTlsSession.
                 try {
                     listener.onAuthenticatedSession(peer, session);
@@ -133,14 +138,19 @@ public final class TrustedPeerServer implements AutoCloseable {
         }
     }
 
-    private void registerSession(String peerId, AuthenticatedTlsSession session) {
+    private synchronized boolean registerSession(String peerId, AuthenticatedTlsSession session) {
+        if (activeSessionCount.get() >= 8) return false;
         Set<AuthenticatedTlsSession> sessions = activeSessions.computeIfAbsent(
                 peerId, key -> ConcurrentHashMap.newKeySet());
+        if (sessions.size() >= 2) return false;
         sessions.add(session);
+        activeSessionCount.incrementAndGet();
         session.setCloseListener(() -> {
             sessions.remove(session);
+            activeSessionCount.decrementAndGet();
             if (sessions.isEmpty()) activeSessions.remove(peerId, sessions);
         });
+        return true;
     }
 
     public void closeSessionsForPeer(String peerId) {
