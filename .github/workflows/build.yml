@@ -1,7 +1,6 @@
 name: Build Predrop
 
-# Builds are intentionally manual-only while the Android app is under development.
-# Run this workflow only after the complete Android MVP is ready for release testing.
+# Manual-only: run after Android implementation and review are complete.
 on:
   workflow_dispatch:
 
@@ -9,8 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  android-apk:
-    name: Android APK
+  android-validation-and-apk:
+    name: Android tests, lint and debug APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,9 +30,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Run Android unit tests
+        working-directory: android
+        run: gradle --no-daemon testDebugUnitTest
+      - name: Run Android lint
+        working-directory: android
+        run: gradle --no-daemon lintDebug
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon assembleDebug
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Predrop-Android-Verification-Reports
+          path: |
+            android/app/build/reports/tests/
+            android/app/build/reports/lint-results*
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: Predrop-Android-APK
@@ -41,4 +56,5 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-# Windows packaging is deliberately deferred until the Android MVP is tested.
+# Windows implementation and packaging remain deferred until the Android APK
+# has been installed and successfully tested by the project owner.
