@@ -28,6 +28,7 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
     private final byte[] sessionKey;
     private final String localDeviceId;
     private final String peerDeviceId;
+    private volatile Runnable closeListener;
     private boolean closed;
 
     private AuthenticatedTlsSession(SSLSocket socket, byte[] key,
@@ -141,6 +142,13 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
     public String getLocalDeviceId() { return localDeviceId; }
     public String getPeerDeviceId() { return peerDeviceId; }
 
+    public void setCloseListener(Runnable listener) {
+        this.closeListener = listener;
+        if (closed && listener != null) listener.run();
+    }
+
+    public boolean isClosed() { return closed || socket.isClosed(); }
+
     public void setReadTimeout(int timeoutMillis) throws IOException {
         if (timeoutMillis < 0) throw new IllegalArgumentException("Invalid socket timeout.");
         ensureOpen();
@@ -161,6 +169,9 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         closed = true;
         Arrays.fill(sessionKey, (byte) 0);
         try { socket.close(); } catch (IOException ignored) { }
+        Runnable callback = closeListener;
+        closeListener = null;
+        if (callback != null) callback.run();
     }
 
     private static void validate(SSLSocket socket, String localId, String peerId,
