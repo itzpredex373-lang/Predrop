@@ -99,6 +99,12 @@ public final class TransferForegroundService extends Service {
         foregroundStarted = true;
         if (intent != null && ACTION_TRANSFER_ONLY.equals(intent.getAction())) {
             stopWhenIdle = true;
+            if (activeControls.isEmpty()) {
+                stopForeground(true);
+                foregroundStarted = false;
+                stopSelf(startId);
+                return START_NOT_STICKY;
+            }
             updateNotification("Sending files over your local network");
             return START_STICKY;
         }
