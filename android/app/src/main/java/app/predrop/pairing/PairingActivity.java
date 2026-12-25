@@ -186,7 +186,8 @@ public final class PairingActivity extends Activity {
                         System.currentTimeMillis(), scanned, localPin);
                 peerTicket = scanned;
                 serverRole = true;
-                showTicket(localTicket, "Reciprocal QR created. Ask the first device to scan this QR. Then wait for its connection.");
+                showTicket(localTicket, "Pairing with " + scanned.displayName + " (" + scanned.deviceId
+                        + "). Ask that device to scan this reciprocal QR, then wait for its connection.");
                 waitButton.setEnabled(true);
                 createButton.setEnabled(false);
             } else {
@@ -196,7 +197,8 @@ public final class PairingActivity extends Activity {
                 confirmationCode = peerTicket.confirmationCode();
                 codeLabel.setText("Confirmation code: " + confirmationCode);
                 qrImage.setImageBitmap(null);
-                status.setText("Reciprocal QR scanned. Enter the partner's local IP and connect. Both devices must show the same code.");
+                status.setText("Pairing with " + peerTicket.displayName + " (" + peerTicket.deviceId
+                        + "). Enter its local IP and connect. Both devices must show the same code.");
                 connectButton.setEnabled(true);
                 createButton.setEnabled(false);
             }
