@@ -72,6 +72,14 @@ public final class TransferHistoryStore {
         return Collections.unmodifiableList(result);
     }
 
+    public synchronized boolean hasReceivedHash(String sha256) {
+        if (sha256 == null || !sha256.matches("[0-9a-fA-F]{64}")) return false;
+        for (Entry entry : list()) {
+            if ("RECEIVE".equals(entry.direction) && sha256.equalsIgnoreCase(entry.sha256)) return true;
+        }
+        return false;
+    }
+
     public synchronized void clear() {
         preferences.edit().remove(ITEMS).commit();
     }
