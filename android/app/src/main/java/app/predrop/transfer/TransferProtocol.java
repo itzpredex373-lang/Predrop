@@ -42,6 +42,12 @@ public final class TransferProtocol {
 
     public static Result sendOne(Context context, AuthenticatedTlsSession session,
                                  Uri source, String requestedName) throws Exception {
+        return sendOne(context, session, source, requestedName, new TransferControl());
+    }
+
+    public static Result sendOne(Context context, AuthenticatedTlsSession session,
+                                 Uri source, String requestedName, TransferControl control) throws Exception {
+        if (control == null) throw new IllegalArgumentException("Transfer control is required.");
         if (context == null || session == null || source == null) throw new IllegalArgumentException("Missing transfer input.");
         String name = validateName(requestedName);
         long expectedSize = querySize(context.getContentResolver(), source);
@@ -67,6 +73,7 @@ public final class TransferProtocol {
             if (input == null) throw new IOException("Could not open selected file.");
             int count;
             while ((count = input.read(buffer)) != -1) {
+                control.checkpoint();
                 if (count == 0) continue;
                 if (sent > expectedSize - count) throw new IOException("Source file changed during transfer.");
                 session.sendChunk(buffer, 0, count);
@@ -95,6 +102,15 @@ public final class TransferProtocol {
                                     File destinationDirectory, TrustedDeviceStore trustedStore,
                                     IncomingTransferRequests requestStore, ApprovalHandler approval,
                                     long remainingQuota) throws Exception {
+        return receiveOne(context, session, destinationDirectory, trustedStore, requestStore,
+                approval, remainingQuota, new TransferControl());
+    }
+
+    public static Result receiveOne(Context context, AuthenticatedTlsSession session,
+                                    File destinationDirectory, TrustedDeviceStore trustedStore,
+                                    IncomingTransferRequests requestStore, ApprovalHandler approval,
+                                    long remainingQuota, TransferControl control) throws Exception {
+        if (control == null) throw new IllegalArgumentException("Transfer control is required.");
         if (context == null || session == null || destinationDirectory == null
                 || requestStore == null || approval == null) {
             throw new IllegalArgumentException("Missing receive parameters.");
@@ -150,6 +166,7 @@ public final class TransferProtocol {
         try {
             try (FileOutputStream output = new FileOutputStream(temporary, false)) {
                 while (true) {
+                    control.checkpoint();
                     byte[] chunk = session.receiveChunk();
                     if (chunk == null) throw new IOException("Connection ended before file completed.");
                     if (chunk.length == 0) break;
