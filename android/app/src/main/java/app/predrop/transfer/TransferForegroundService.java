@@ -292,7 +292,7 @@ public final class TransferForegroundService extends Service {
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
         } catch (TransferProtocol.RemoteRevocationException e) {
             if (server != null) server.closeSessionsForPeer(peer.deviceId, session);
-            cancelTransfersForPeer(peer.deviceId);
+            cancelTransfersForPeer(peer.deviceId, jobId);
             updateNotification("A trusted device revoked this connection");
         } catch (Exception e) {
             notifyError("Receive failed: " + e.getMessage());
@@ -327,8 +327,12 @@ public final class TransferForegroundService extends Service {
     }
 
     private void cancelTransfersForPeer(String peerId) {
+        cancelTransfersForPeer(peerId, null);
+    }
+
+    private void cancelTransfersForPeer(String peerId, String exceptJobId) {
         for (Map.Entry<String, String> entry : activePeerIds.entrySet()) {
-            if (peerId.equals(entry.getValue())) {
+            if (peerId.equals(entry.getValue()) && !entry.getKey().equals(exceptJobId)) {
                 TransferControl control = activeControls.get(entry.getKey());
                 if (control != null) control.cancel();
             }
