@@ -53,7 +53,6 @@ public final class TransferProtocol {
         }
     }
 
-    private static final int BUFFER_SIZE = 64 * 1024;
     private TransferProtocol() { }
 
     public static Result sendOne(Context context, AuthenticatedTlsSession session,
@@ -89,7 +88,7 @@ public final class TransferProtocol {
 
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         long sent = 0;
-        byte[] buffer = new byte[BUFFER_SIZE];
+        byte[] buffer = new byte[new TransferPreferences(context).getBufferSizeBytes()];
         ContentResolver resolver = context.getContentResolver();
         try (InputStream input = resolver.openInputStream(source)) {
             if (input == null) throw new IOException("Could not open selected file.");
