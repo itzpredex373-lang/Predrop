@@ -3,6 +3,7 @@ package app.predrop.transfer;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.os.Binder;
@@ -32,6 +33,10 @@ import app.predrop.security.TrustedDeviceStore;
 public final class TransferForegroundService extends Service {
     public static final String ACTION_START = "app.predrop.action.TRANSFER_START";
     public static final String ACTION_STOP = "app.predrop.action.TRANSFER_STOP";
+    public static final String ACTION_APPROVE = "app.predrop.action.RECEIVE_APPROVE";
+    public static final String ACTION_REJECT = "app.predrop.action.RECEIVE_REJECT";
+    private static final String EXTRA_REQUEST_ID = "request_id";
+    private static final String REQUEST_CHANNEL_ID = "predrop_receive_requests";
     private static final String CHANNEL_ID = "predrop_transfers";
     private static final int NOTIFICATION_ID = 4201;
 
@@ -50,6 +55,7 @@ public final class TransferForegroundService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService transferWorkers = Executors.newFixedThreadPool(3);
     private final IncomingTransferRequests requests = new IncomingTransferRequests();
+    private final Map<String, PendingApproval> pendingApprovals = new ConcurrentHashMap<>();
     private final Map<String, TransferControl> activeControls = new ConcurrentHashMap<>();
     private TrustedDeviceStore trustedStore;
     private TrustedPeerServer server;
@@ -71,6 +77,15 @@ public final class TransferForegroundService extends Service {
             return START_NOT_STICKY;
         }
         startForeground(NOTIFICATION_ID, buildNotification("Predrop is preparing local sharing"));
+        if (intent != null && (ACTION_APPROVE.equals(intent.getAction()) || ACTION_REJECT.equals(intent.getAction()))) {
+            String requestId = intent.getStringExtra(EXTRA_REQUEST_ID);
+            PendingApproval pending = pendingApprovals.get(requestId);
+            if (pending != null) {
+                if (ACTION_APPROVE.equals(intent.getAction())) pending.accept();
+                else pending.reject();
+            }
+            return START_STICKY;
+        }
         if (intent == null || ACTION_START.equals(intent.getAction())) {
             try { startListening(); }
             catch (Exception e) {
@@ -179,26 +194,79 @@ public final class TransferForegroundService extends Service {
     }
 
     private boolean awaitUserApproval(IncomingTransferRequests.Request request) throws InterruptedException {
-        CountDownLatch latch = new CountDownLatch(1);
-        boolean[] accepted = new boolean[]{false};
+        PendingApproval pending = new PendingApproval(request.requestId);
+        pendingApprovals.put(request.requestId, pending);
+        showApprovalNotification(request);
         ServiceListener callback = listener;
-        if (callback == null) return false;
-        main.post(() -> {
-            ServiceListener current = listener;
-            if (current == null) { latch.countDown(); return; }
-            current.onIncomingRequest(request, new ApprovalDecision() {
-                private boolean decided;
-                @Override public synchronized void accept() {
-                    if (decided) return;
-                    decided = true; accepted[0] = true; latch.countDown();
-                }
-                @Override public synchronized void reject() {
-                    if (decided) return;
-                    decided = true; accepted[0] = false; latch.countDown();
-                }
+        if (callback != null) {
+            main.post(() -> {
+                ServiceListener current = listener;
+                if (current != null) current.onIncomingRequest(request, pending);
             });
-        });
-        return latch.await(60, TimeUnit.SECONDS) && accepted[0];
+        }
+        try {
+            return pending.await(60, TimeUnit.SECONDS);
+        } finally {
+            pendingApprovals.remove(request.requestId);
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.cancel(requestNotificationId(request.requestId));
+        }
+    }
+
+    private final class PendingApproval implements ApprovalDecision {
+        private final String requestId;
+        private final CountDownLatch latch = new CountDownLatch(1);
+        private volatile boolean accepted;
+        private volatile boolean decided;
+
+        PendingApproval(String requestId) { this.requestId = requestId; }
+
+        @Override public synchronized void accept() {
+            if (decided) return;
+            decided = true;
+            accepted = true;
+            latch.countDown();
+        }
+
+        @Override public synchronized void reject() {
+            if (decided) return;
+            decided = true;
+            accepted = false;
+            latch.countDown();
+        }
+
+        boolean await(long timeout, TimeUnit unit) throws InterruptedException {
+            return latch.await(timeout, unit) && accepted;
+        }
+    }
+
+    private int requestNotificationId(String requestId) {
+        return 5000 + (requestId.hashCode() & 0x0fffffff);
+    }
+
+    private void showApprovalNotification(IncomingTransferRequests.Request request) {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        Intent accept = new Intent(this, TransferForegroundService.class)
+                .setAction(ACTION_APPROVE).putExtra(EXTRA_REQUEST_ID, request.requestId);
+        Intent reject = new Intent(this, TransferForegroundService.class)
+                .setAction(ACTION_REJECT).putExtra(EXTRA_REQUEST_ID, request.requestId);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent acceptPending = PendingIntent.getService(this,
+                request.requestId.hashCode() ^ 0x31, accept, flags);
+        PendingIntent rejectPending = PendingIntent.getService(this,
+                request.requestId.hashCode() ^ 0x72, reject, flags);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, REQUEST_CHANNEL_ID)
+                : new Notification.Builder(this);
+        Notification notification = builder.setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle("Incoming Predrop file")
+                .setContentText(request.fileName + " • " + request.fileSize + " bytes")
+                .setAutoCancel(true)
+                .addAction(android.R.drawable.checkbox_on_background, "Accept", acceptPending)
+                .addAction(android.R.drawable.ic_delete, "Reject", rejectPending)
+                .build();
+        manager.notify(requestNotificationId(request.requestId), notification);
     }
 
     private void notifyError(String message) {
@@ -217,8 +285,14 @@ public final class TransferForegroundService extends Service {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID, "Predrop transfers", NotificationManager.IMPORTANCE_LOW);
             channel.setDescription("Shows the status of ongoing Predrop file transfers.");
+            NotificationChannel requestsChannel = new NotificationChannel(
+                    REQUEST_CHANNEL_ID, "Incoming file requests", NotificationManager.IMPORTANCE_HIGH);
+            requestsChannel.setDescription("Accept or reject incoming Predrop file transfers.");
             NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) manager.createNotificationChannel(channel);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+                manager.createNotificationChannel(requestsChannel);
+            }
         }
     }
 
