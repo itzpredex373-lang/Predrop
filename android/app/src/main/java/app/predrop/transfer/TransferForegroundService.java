@@ -529,7 +529,12 @@ public final class TransferForegroundService extends Service {
                 .addAction(android.R.drawable.checkbox_on_background, "Accept", acceptPending)
                 .addAction(android.R.drawable.ic_menu_delete, "Reject", rejectPending)
                 .build();
-        manager.notify(requestNotificationId(request.requestId), notification);
+        try {
+            manager.notify(requestNotificationId(request.requestId), notification);
+        } catch (SecurityException notificationDenied) {
+            // The in-app approval callback may still be visible; otherwise the request times out safely.
+            android.util.Log.w("Predrop", "Incoming approval notification was blocked by Android.", notificationDenied);
+        }
     }
 
     private void notifyError(String message) {
