@@ -8,7 +8,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add persistent random installation identity.
 - [x] Add native Home, Send, Transfers, Devices, and Settings screens.
 - [x] Add an editable Predrop device display name shared by Settings, reciprocal QR pairing, and local discovery advertisement.
-- [x] Add Android ACTION_SEND and ACTION_SEND_MULTIPLE intake.
+- [x] Add Android ACTION_SEND and ACTION_SEND_MULTIPLE intake, copying temporary share grants into private storage on a background worker.
 - [x] Add SAF multi-file selection and a persistent send queue.
 - [x] Add SAF folder selection packaged as a bounded ZIP archive (never auto-extracted), rejecting case-insensitive duplicate paths for Windows compatibility.
 - [x] Add private app storage import for temporary share-sheet grants.
@@ -48,7 +48,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Validate generated ZIP entry paths, case-insensitive duplicates, and file/directory prefix collisions; received ZIP files are never auto-extracted.
 
 ## Phase 4 — Android completion and release gate
-- [x] Add JUnit coverage for session proof, key derivation, replay guard, incoming request validation, local address filtering, safe destination paths, transfer progress, pause/cancel controls, per-peer rate limits, portable ZIP path collisions, reciprocal pairing-ticket expiry bounds, and trusted-only Auto Accept policy gates.
+- [x] Add JUnit coverage for session proof, key derivation, replay guard, incoming request validation, local address filtering, safe destination paths, transfer progress, pause/cancel controls, per-peer rate limits, portable ZIP path collisions, reciprocal pairing-ticket expiry bounds, trusted-only Auto Accept policy gates, and truncated/oversized transfer-frame rejection.
 - [ ] Run unit tests and Android static analysis.
 - [ ] Review all third-party dependencies and licenses/security advisories.
 - [ ] Test QR pairing, mismatched codes, rejected approvals, replayed tickets, and expiry on real devices.
