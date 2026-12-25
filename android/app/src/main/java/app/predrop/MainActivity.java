@@ -29,6 +29,7 @@ import app.predrop.transfer.IncomingTransferRequests;
 import app.predrop.transfer.TransferProtocol;
 import app.predrop.transfer.ReceiveLocationStore;
 import app.predrop.transfer.FolderArchiveBuilder;
+import app.predrop.transfer.TransferHistoryStore;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -398,6 +399,36 @@ public class MainActivity extends Activity {
                 item.addView(action("Cancel", false, () -> transferService.cancelTransfer(jobId)));
                 card(content, item);
             }
+        }
+        gap(content, 20);
+        content.addView(label("RECENT TRANSFERS", 11, MINT, true));
+        List<TransferHistoryStore.Entry> history = new TransferHistoryStore(this).list();
+        if (history.isEmpty()) {
+            gap(content, 8);
+            content.addView(label("No completed transfers yet.", 13, MUTED, false));
+        } else {
+            int count = Math.min(10, history.size());
+            for (int i = 0; i < count; i++) {
+                TransferHistoryStore.Entry entry = history.get(i);
+                String when = android.text.format.DateFormat.getMediumDateFormat(this)
+                        .format(new java.util.Date(entry.timestamp)) + " "
+                        + android.text.format.DateFormat.getTimeFormat(this)
+                        .format(new java.util.Date(entry.timestamp));
+                LinearLayout item = column();
+                item.addView(label(entry.direction + "  •  " + entry.fileName, 13, WHITE, true));
+                item.addView(label(formatBytes(entry.bytes) + "  •  " + when, 11, MUTED, false));
+                card(content, item);
+            }
+            content.addView(action("Clear transfer history", false, () -> {
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("Clear transfer history?")
+                        .setMessage("This removes history entries only. It does not delete received files.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Clear", (dialog, which) -> {
+                            new TransferHistoryStore(this).clear();
+                            render();
+                        }).show();
+            }), params(-2));
         }
         content.addView(label("Files are streamed in bounded chunks and SHA-256 is checked before finalization. Resume after a connection drop is still pending.", 12, MUTED, false));
     }
