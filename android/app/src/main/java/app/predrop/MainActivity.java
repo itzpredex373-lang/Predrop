@@ -45,11 +45,11 @@ import java.util.concurrent.Executors;
 
 /** Main Predrop Android UI for pairing, discovery, file selection, and local transfers. */
 public class MainActivity extends Activity {
-    private static final int NAVY = Color.rgb(11, 18, 32);
-    private static final int PANEL = Color.rgb(20, 32, 50);
-    private static final int MINT = Color.rgb(116, 224, 189);
-    private static final int MUTED = Color.rgb(151, 166, 187);
-    private static final int WHITE = Color.WHITE;
+    private int NAVY = Color.rgb(11, 18, 32);
+    private int PANEL = Color.rgb(20, 32, 50);
+    private int MINT = Color.rgb(116, 224, 189);
+    private int MUTED = Color.rgb(151, 166, 187);
+    private int WHITE = Color.WHITE;
     private static final int PICK_FILES = 101;
     private static final int REQUEST_NOTIFICATIONS = 102;
     private static final int PICK_RECEIVE_FOLDER = 103;
@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        applySavedTheme();
         trustedStore = new TrustedDeviceStore(this);
         pendingQueue = new PendingFileQueue(this);
         queuedUris.addAll(pendingQueue.getAll());
@@ -290,6 +291,25 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Could not add file to Predrop's queue: " + e.getMessage(),
                     Toast.LENGTH_LONG).show();
             return false;
+        }
+    }
+
+    private void applySavedTheme() {
+        String theme = getSharedPreferences("predrop_ui_preferences", MODE_PRIVATE)
+                .getString("theme", "Dark");
+        boolean light = "Light".equals(theme);
+        if (light) {
+            NAVY = Color.rgb(245, 248, 252);
+            PANEL = Color.rgb(255, 255, 255);
+            MINT = Color.rgb(0, 137, 105);
+            MUTED = Color.rgb(91, 106, 124);
+            WHITE = Color.rgb(24, 35, 49);
+        } else {
+            NAVY = Color.rgb(11, 18, 32);
+            PANEL = Color.rgb(20, 32, 50);
+            MINT = Color.rgb(116, 224, 189);
+            MUTED = Color.rgb(151, 166, 187);
+            WHITE = Color.WHITE;
         }
     }
 
@@ -922,6 +942,32 @@ public class MainActivity extends Activity {
         performanceCard.addView(label("Battery saver: 32 KB transfer buffer • Balanced: 64 KB • Performance: 128 KB. Higher buffers can improve throughput but use more memory.",
                 12, MUTED, false));
         card(content, performanceCard);
+
+        LinearLayout themeCard = column();
+        themeCard.addView(label("APPEARANCE", 11, MINT, true));
+        gap(themeCard, 6);
+        String savedTheme = getSharedPreferences("predrop_ui_preferences", MODE_PRIVATE)
+                .getString("theme", "Dark");
+        themeCard.addView(label("Current theme: " + savedTheme, 14, WHITE, true));
+        gap(themeCard, 8);
+        themeCard.addView(action("Change theme", false, () -> {
+            String[] themes = {"Dark", "Light"};
+            int selectedTheme = "Light".equals(getSharedPreferences(
+                    "predrop_ui_preferences", MODE_PRIVATE).getString("theme", "Dark")) ? 1 : 0;
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Choose appearance")
+                    .setSingleChoiceItems(themes, selectedTheme, (dialog, which) -> {
+                        String choice = themes[which];
+                        getSharedPreferences("predrop_ui_preferences", MODE_PRIVATE)
+                                .edit().putString("theme", choice).apply();
+                        applySavedTheme();
+                        dialog.dismiss();
+                        render();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        }));
+        card(content, themeCard);
 
         LinearLayout receiveCard = column();
         receiveCard.addView(label("RECEIVING", 11, MINT, true));
