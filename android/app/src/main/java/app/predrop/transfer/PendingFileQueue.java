@@ -8,6 +8,8 @@ import java.io.File;
 
 import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
+import java.util.UUID;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,6 +19,7 @@ import java.util.List;
 public final class PendingFileQueue {
     private static final String PREFS = "predrop_pending_queue_v1";
     private static final String ITEMS = "items";
+    private static final String TRANSFER_IDS = "transfer_ids";
     private static final int MAX_ITEMS = 500;
     private final SharedPreferences preferences;
     private final File sharedInbox;
@@ -57,6 +60,38 @@ public final class PendingFileQueue {
         List<Uri> items = new ArrayList<>(getAll());
         items.remove(uri);
         save(items);
+        removeTransferId(uri);
+    }
+
+    /** Stable ID lets a retry continue the same receiver-side partial file. */
+    public synchronized String getOrCreateTransferId(Uri uri) {
+        if (uri == null) throw new IllegalArgumentException("A source URI is required.");
+        JSONObject ids = readTransferIds();
+        String key = uri.toString();
+        String existing = ids.optString(key, "");
+        if (existing.matches("[A-Za-z0-9-]{1,64}")) return existing;
+        String created = UUID.randomUUID().toString();
+        try {
+            ids.put(key, created);
+            if (!preferences.edit().putString(TRANSFER_IDS, ids.toString()).commit()) {
+                throw new IllegalStateException("Could not save transfer recovery ID.");
+            }
+        } catch (JSONException e) {
+            throw new IllegalStateException("Could not save transfer recovery ID.", e);
+        }
+        return created;
+    }
+
+    private synchronized void removeTransferId(Uri uri) {
+        if (uri == null) return;
+        JSONObject ids = readTransferIds();
+        ids.remove(uri.toString());
+        preferences.edit().putString(TRANSFER_IDS, ids.toString()).commit();
+    }
+
+    private JSONObject readTransferIds() {
+        try { return new JSONObject(preferences.getString(TRANSFER_IDS, "{}")); }
+        catch (Exception e) { return new JSONObject(); }
     }
 
     public synchronized void clear() { save(Collections.emptyList()); }
