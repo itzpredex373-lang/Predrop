@@ -20,7 +20,8 @@ public final class PairingTls {
 
     public static AuthenticatedTlsSession connect(
             Context context, String localDeviceId, String host, int port,
-            PairingTicket scannedPeerTicket, HandshakeReplayGuard replayGuard) throws Exception {
+            PairingTicket scannedPeerTicket, HandshakeReplayGuard replayGuard,
+            Runnable onListenerReady) throws Exception {
         validate(localDeviceId, port, scannedPeerTicket, replayGuard);
         byte[] pin = scannedPeerTicket.copyCertificatePin();
         byte[] secret = scannedPeerTicket.copySecretForPairingProtocol();
@@ -76,6 +77,8 @@ public final class PairingTls {
             }
             if (servers.isEmpty()) throw new java.io.IOException(
                     "Predrop could not open a pairing listener on this Wi-Fi/hotspot.");
+            // Publish the NSD endpoint only after every reachable socket is bound.
+            if (onListenerReady != null) onListenerReady.run();
             while (accepted == null && android.os.SystemClock.elapsedRealtime() < deadline) {
                 for (SSLServerSocket server : servers) {
                     try {
