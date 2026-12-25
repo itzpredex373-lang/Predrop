@@ -8,6 +8,10 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.IBinder;
+import android.content.ComponentName;
+import android.content.ServiceConnection;
+import android.widget.Toast;
 import android.provider.OpenableColumns;
 import android.view.Gravity;
 import android.view.View;
@@ -40,6 +44,8 @@ public class MainActivity extends Activity {
     private String discoveryStatus = "Discovery has not started.";
     private String currentPage = "Home";
     private LinearLayout content;
+    private TransferForegroundService transferService;
+    private boolean serviceBound;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -50,6 +56,52 @@ public class MainActivity extends Activity {
         handleIncomingShare(getIntent());
         render();
     }
+
+    @Override protected void onStart() {
+        super.onStart();
+        bindService(new Intent(this, TransferForegroundService.class), serviceConnection, BIND_AUTO_CREATE);
+    }
+
+    @Override protected void onStop() {
+        if (serviceBound) {
+            unbindService(serviceConnection);
+            serviceBound = false;
+            transferService = null;
+        }
+        super.onStop();
+    }
+
+    private final ServiceConnection serviceConnection = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+            transferService = ((TransferForegroundService.LocalBinder) binder).getService();
+            serviceBound = true;
+            transferService.setListener(new TransferForegroundService.ServiceListener() {
+                @Override public void onIncomingRequest(IncomingTransferRequests.Request request,
+                        TransferForegroundService.ApprovalDecision decision) {
+                    new android.app.AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Incoming file")
+                            .setMessage(request.displayName + " wants to send " + request.fileName
+                                    + " (" + request.fileSize + " bytes). Accept?")
+                            .setPositiveButton("Accept", (dialog, which) -> decision.accept())
+                            .setNegativeButton("Reject", (dialog, which) -> decision.reject())
+                            .setOnCancelListener(dialog -> decision.reject())
+                            .show();
+                }
+                @Override public void onTransferCompleted(TransferProtocol.Result result, boolean incoming) {
+                    Toast.makeText(MainActivity.this,
+                            (incoming ? "Received " : "Sent ") + result.fileName,
+                            Toast.LENGTH_LONG).show();
+                }
+                @Override public void onServiceError(String message) {
+                    Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+        @Override public void onServiceDisconnected(ComponentName name) {
+            serviceBound = false;
+            transferService = null;
+        }
+    };
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -189,6 +241,8 @@ public class MainActivity extends Activity {
         content.addView(action("Choose files", true, this::openPicker), params(-2));
         gap(content, 10);
         content.addView(action("View devices", false, () -> navigate("Devices")), params(-2));
+        gap(content, 10);
+        content.addView(action("Start receiving", false, this::startReceiving), params(-2));
         gap(content, 22);
         content.addView(label("HOW IT WORKS", 11, MINT, true));
         gap(content, 10);
@@ -231,7 +285,9 @@ public class MainActivity extends Activity {
 
     private void renderDevices() {
         heading("Your devices", "Predrop devices discovered on your local network.");
-        content.addView(action("Refresh nearby devices", true, this::startDiscovery), params(-2));
+        content.addView(action("Start receiving", true, this::startReceiving), params(-2));
+        gap(content, 8);
+        content.addView(action("Refresh nearby devices", false, this::startDiscovery), params(-2));
         gap(content, 12);
         content.addView(label(discoveryStatus, 12, MUTED, false));
         addDiscoveredPeers();
@@ -281,9 +337,51 @@ public class MainActivity extends Activity {
     private void addDiscoveredPeers() {
         for (DeviceDiscovery.Peer peer : discoveredPeers) {
             gap(content, 8);
-            content.addView(label(peer.name + "  •  " + peer.host + ":" + peer.port,
-                    13, WHITE, false));
+            LinearLayout item = column();
+            item.addView(label(peer.name + "  •  " + peer.host + ":" + peer.port,
+                    13, WHITE, true));
+            item.addView(label(peer.deviceId, 10, MUTED, false));
+            boolean trusted = trustedStore.isTrusted(peer.deviceId);
+            item.addView(label(trusted ? "Trusted device" : "Not paired",
+                    11, trusted ? MINT : MUTED, false));
+            if (trusted) {
+                item.addView(action("Send queued files", false, () -> sendQueuedFiles(peer)));
+            } else {
+                item.addView(action("Pairing required", false,
+                        () -> showMessage("This device is not trusted yet. Secure QR pairing UI is the next integration step.")));
+            }
+            card(content, item);
         }
+    }
+
+    private void startReceiving() {
+        Intent intent = new Intent(this, TransferForegroundService.class);
+        intent.setAction(TransferForegroundService.ACTION_START);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            startForegroundService(intent);
+        } else {
+            startService(intent);
+        }
+        Toast.makeText(this, "Starting Predrop receiving…", Toast.LENGTH_SHORT).show();
+    }
+
+    private void sendQueuedFiles(DeviceDiscovery.Peer peer) {
+        if (!serviceBound || transferService == null) {
+            showMessage("Predrop transfer service is not connected. Try again.");
+            return;
+        }
+        if (queuedUris.isEmpty()) {
+            showMessage("Choose files before sending.");
+            return;
+        }
+        if (!trustedStore.isTrusted(peer.deviceId)) {
+            showMessage("Pair and trust this device before sending.");
+            return;
+        }
+        for (Uri uri : new ArrayList<>(queuedUris)) {
+            transferService.sendFile(peer.host, peer.port, peer.deviceId, uri, displayName(uri));
+        }
+        Toast.makeText(this, "Queued " + queuedUris.size() + " file(s) for sending.", Toast.LENGTH_SHORT).show();
     }
 
     private void renderSettings() {
@@ -303,6 +401,7 @@ public class MainActivity extends Activity {
     }
 
     private void startDiscovery() {
+        discovery.stop();
         discoveryStatus = "Searching for Predrop devices…";
         discoveredPeers.clear();
         render();
