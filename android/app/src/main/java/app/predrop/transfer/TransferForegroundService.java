@@ -74,6 +74,8 @@ public final class TransferForegroundService extends Service {
     private long lastWakeLockRefreshMillis;
     private volatile ServiceListener listener;
     private volatile boolean listening;
+    private volatile boolean stopWhenIdle;
+    private volatile boolean foregroundStarted;
 
     @Override public void onCreate() {
         super.onCreate();
