@@ -63,12 +63,16 @@ public final class FolderArchiveBuilder {
         DocumentFile[] children;
         try { children = directory.listFiles(); }
         catch (RuntimeException e) { throw new IOException("Could not read a folder.", e); }
+        if (children == null) throw new IOException("The selected folder provider returned no listing.");
 
         for (DocumentFile child : children) {
+            if (child == null) throw new IOException("The selected folder contains an unreadable item.");
             String name = safeSegment(child.getName());
             String path = prefix + name;
-            if (path.length() > 1024 || !names.add(path)) {
-                throw new IOException("Folder contains a duplicate or excessively long path.");
+            // Windows and many removable-media filesystems are case-insensitive.
+            String portablePath = path.toLowerCase(java.util.Locale.ROOT);
+            if (path.length() > 1024 || !names.add(portablePath)) {
+                throw new IOException("Folder contains a duplicate or excessively long cross-platform path.");
             }
             if (++entries[0] > MAX_ENTRIES) throw new IOException("Folder contains too many items.");
 
