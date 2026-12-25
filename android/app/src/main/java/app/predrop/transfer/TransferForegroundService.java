@@ -291,7 +291,7 @@ public final class TransferForegroundService extends Service {
             ServiceListener callback = listener;
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
         } catch (TransferProtocol.RemoteRevocationException e) {
-            if (server != null) server.closeSessionsForPeer(peer.deviceId);
+            if (server != null) server.closeSessionsForPeer(peer.deviceId, session);
             cancelTransfersForPeer(peer.deviceId);
             updateNotification("A trusted device revoked this connection");
         } catch (Exception e) {
