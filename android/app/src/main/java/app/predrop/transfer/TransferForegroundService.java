@@ -157,7 +157,7 @@ public final class TransferForegroundService extends Service {
                          new TrustedPeerClient(this, trustedStore).connect(host, port, peerId)) {
                 control.setCancelAction(session::close);
                 TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control,
-                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total), requestRateLimiter);
+                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
                 new PendingFileQueue(this).remove(source);
                 deleteImportedShare(source);
                 ServiceListener callback = listener;
@@ -276,7 +276,7 @@ public final class TransferForegroundService extends Service {
                 result = TransferProtocol.receiveOneToTree(
                         this, active, selectedTree, trustedStore, requests,
                         request -> awaitUserApproval(request), quota, control,
-                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
+                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total), requestRateLimiter);
             } else {
                 File downloads = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                 if (downloads == null) downloads = new File(getFilesDir(), "received");
