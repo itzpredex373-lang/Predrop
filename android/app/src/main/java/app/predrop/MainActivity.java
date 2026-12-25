@@ -72,7 +72,12 @@ public class MainActivity extends Activity {
         pendingQueue = new PendingFileQueue(this);
         queuedUris.addAll(pendingQueue.getAll());
         discovery = new DeviceDiscovery(this);
-        handleIncomingShare(getIntent());
+        Intent launchIntent = getIntent();
+        handleIncomingShare(launchIntent);
+        if (launchIntent != null && (Intent.ACTION_SEND.equals(launchIntent.getAction())
+                || Intent.ACTION_SEND_MULTIPLE.equals(launchIntent.getAction()))) {
+            currentPage = "Send";
+        }
         render();
     }
 
