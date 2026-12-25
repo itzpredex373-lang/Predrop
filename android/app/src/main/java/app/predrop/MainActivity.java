@@ -28,6 +28,7 @@ import app.predrop.transfer.TransferForegroundService;
 import app.predrop.transfer.IncomingTransferRequests;
 import app.predrop.transfer.TransferProtocol;
 import app.predrop.transfer.ReceiveLocationStore;
+import app.predrop.transfer.FolderArchiveBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +36,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Main Predrop Android UI for pairing, discovery, file selection, and local transfers. */
 public class MainActivity extends Activity {
@@ -46,6 +49,8 @@ public class MainActivity extends Activity {
     private static final int PICK_FILES = 101;
     private static final int REQUEST_NOTIFICATIONS = 102;
     private static final int PICK_RECEIVE_FOLDER = 103;
+    private static final int PICK_SEND_FOLDER = 104;
+    private final ExecutorService folderWorker = Executors.newSingleThreadExecutor();
 
     private final List<Uri> queuedUris = new ArrayList<>();
     private TrustedDeviceStore trustedStore;
@@ -313,6 +318,8 @@ public class MainActivity extends Activity {
     private void renderSend() {
         heading("Send files", "Choose one or more files. They stay queued until a secure connection is available.");
         content.addView(action("Browse files", true, this::openPicker), params(-2));
+        gap(content, 8);
+        content.addView(action("Choose folder as ZIP", false, this::openSendFolderPicker), params(-2));
         gap(content, 16);
         content.addView(label("QUEUED FILES  •  " + queuedUris.size(), 11, MINT, true));
         gap(content, 8);
@@ -600,6 +607,42 @@ public class MainActivity extends Activity {
         startActivityForResult(intent, PICK_FILES);
     }
 
+    private void openSendFolderPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, PICK_SEND_FOLDER);
+    }
+
+    private void importFolderAsZip(Uri treeUri, int grantedFlags) {
+        try {
+            getContentResolver().takePersistableUriPermission(
+                    treeUri, grantedFlags & Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception e) {
+            showMessage("Could not access the selected folder: " + e.getMessage());
+            return;
+        }
+        Toast.makeText(this, "Preparing folder archive…", Toast.LENGTH_SHORT).show();
+        folderWorker.execute(() -> {
+            try {
+                File inbox = new File(getFilesDir(), "shared_inbox");
+                File archive = FolderArchiveBuilder.createZip(this, treeUri, inbox);
+                getContentResolver().releasePersistableUriPermission(
+                        treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> {
+                    addUri(Uri.fromFile(archive));
+                    currentPage = "Send";
+                    render();
+                    Toast.makeText(this, "Folder added as a ZIP file.", Toast.LENGTH_LONG).show();
+                });
+            } catch (Exception e) {
+                try { getContentResolver().releasePersistableUriPermission(
+                        treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                runOnUiThread(() -> showMessage("Could not prepare folder: " + e.getMessage()));
+            }
+        });
+    }
+
     private void openReceiveFolderPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -610,6 +653,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_SEND_FOLDER && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            importFolderAsZip(data.getData(), data.getFlags());
+            return;
+        }
         if (requestCode == PICK_RECEIVE_FOLDER && resultCode == RESULT_OK && data != null && data.getData() != null) {
             try {
                 int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
@@ -673,6 +720,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (discovery != null) discovery.stop();
+        folderWorker.shutdownNow();
         super.onDestroy();
     }
 }
