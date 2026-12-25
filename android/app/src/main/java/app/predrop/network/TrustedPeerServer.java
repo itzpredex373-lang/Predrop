@@ -42,7 +42,7 @@ public final class TrustedPeerServer implements AutoCloseable {
     private final HandshakeReplayGuard replayGuard = new HandshakeReplayGuard();
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final List<SSLServerSocket> servers = Collections.synchronizedList(new ArrayList<>());
-    private final ExecutorService workers = Executors.newFixedThreadPool(4);
+    private final ExecutorService workers = Executors.newCachedThreadPool();
     private Listener listener;
 
     public TrustedPeerServer(Context context, TrustedDeviceStore store) {
@@ -108,7 +108,12 @@ public final class TrustedPeerServer implements AutoCloseable {
                     throw new SecurityException("Trusted peer record was removed.");
                 }
                 socket = null; // Ownership moves to AuthenticatedTlsSession.
-                listener.onAuthenticatedSession(peer, session);
+                try {
+                    listener.onAuthenticatedSession(peer, session);
+                } catch (RuntimeException callbackError) {
+                    session.close();
+                    throw callbackError;
+                }
             } catch (java.net.SocketException e) {
                 if (running.get()) listener.onRejectedConnection("Connection closed: " + e.getMessage());
             } catch (Exception e) {
