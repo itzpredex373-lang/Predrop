@@ -345,7 +345,7 @@ public final class TransferForegroundService extends Service {
                 .setContentText(request.fileName + " • " + request.fileSize + " bytes")
                 .setAutoCancel(true)
                 .addAction(android.R.drawable.checkbox_on_background, "Accept", acceptPending)
-                .addAction(android.R.drawable.ic_delete, "Reject", rejectPending)
+                .addAction(android.R.drawable.ic_menu_delete, "Reject", rejectPending)
                 .build();
         manager.notify(requestNotificationId(request.requestId), notification);
     }
