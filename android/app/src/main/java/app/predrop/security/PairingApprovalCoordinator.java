@@ -17,6 +17,7 @@ public final class PairingApprovalCoordinator {
     private final long createdAt;
     private boolean localApproved;
     private boolean peerApproved;
+    private boolean peerAuthenticated;
     private State state = State.WAITING_FOR_LOCAL_APPROVAL;
     private boolean consumed;
 
@@ -54,6 +55,14 @@ public final class PairingApprovalCoordinator {
     /** Call only after a fresh, authenticated peer challenge-response succeeds. */
     public synchronized void peerConfirmed(long now) {
         requirePending(now);
+        peerAuthenticated = true;
+        updateState();
+    }
+
+    /** Call only after the remote user explicitly approves this pairing over the session. */
+    public synchronized void peerApprovalReceived(long now) {
+        requirePending(now);
+        if (!peerAuthenticated) throw new SecurityException("Peer must authenticate before approving.");
         peerApproved = true;
         updateState();
     }
@@ -71,7 +80,8 @@ public final class PairingApprovalCoordinator {
     public synchronized void commitTrust(TrustedDeviceStore store, long now)
             throws Exception {
         requirePending(now);
-        if (!localApproved || !peerApproved || state != State.READY_TO_TRUST || consumed) {
+        if (!localApproved || !peerApproved || !peerAuthenticated
+                || state != State.READY_TO_TRUST || consumed) {
             throw new SecurityException("Both devices must approve pairing before trust is saved.");
         }
         store.saveTrustedDevice(ticket.deviceId, ticket.displayName,
@@ -95,7 +105,7 @@ public final class PairingApprovalCoordinator {
     }
 
     private void updateState() {
-        if (localApproved && peerApproved) state = State.READY_TO_TRUST;
+        if (localApproved && peerApproved && peerAuthenticated) state = State.READY_TO_TRUST;
         else if (localApproved) state = State.WAITING_FOR_PEER_APPROVAL;
         else state = State.WAITING_FOR_LOCAL_APPROVAL;
     }
