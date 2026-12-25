@@ -32,6 +32,10 @@ Do not treat this repository as a release-ready APK or EXE.
 - Unit-test execution, static analysis, dependency/license review, and real-device performance tests.
 - Further UI, error-state, accessibility, and resource-limit review.
 
+## Android release test plan
+
+The real-device test matrix and release acceptance checklist are in [docs/ANDROID_TEST_PLAN.md](docs/ANDROID_TEST_PLAN.md).
+
 ## Windows plan
 
 Windows development starts only after the Android APK is complete, built, installed, and successfully tested by the user. The planned Windows client uses .NET, Windows Credential Manager/DPAPI, a background receive service, a tray UI, and Explorer “Send to Predrop” integration.
