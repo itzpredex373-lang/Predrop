@@ -15,7 +15,7 @@ Do not treat this repository as a release-ready APK or EXE.
 - Native Android screens: Home, Send, Transfers, Devices, and Settings.
 - Android share-sheet intake for single and multiple files.
 - SAF multi-file selection and persistent send queue.
-- SAF folder selection packaged as a ZIP archive; received archives are never auto-extracted.
+- SAF folder selection packaged as a ZIP archive with case-insensitive duplicate and file/directory collision checks; received archives are never auto-extracted.
 - Reciprocal QR pairing with short-lived, single-use tickets and two-sided user approval.
 - Mutual certificate-pinned TLS and authenticated trusted-device reconnection.
 - Predrop-only local network discovery, plus manual private-IP fallback.
@@ -23,11 +23,11 @@ Do not treat this repository as a release-ready APK or EXE.
 - Incoming Accept/Reject notifications and receiver consent.
 - Bounded streaming, SHA-256 verification, temporary-file finalization, progress/speed/ETA, pause/resume/cancel during a live session.
 - User-selected SAF receive folder and persistent transfer history.
-- Bounded worker queues, per-peer request rate limits, and cleanup of stale Predrop temporary files.
+- Bounded worker queues, per-peer request rate limits, idle-session read timeouts, and cleanup of stale Predrop temporary files.
 
 ## Still pending before Android release
 
-- Safe resume from the last verified offset after a connection drops.
+- Safe resume from the last verified offset after a connection drops (retry currently restarts from the beginning).
 - Runtime verification of pairing, reconnect, transfer, cancellation, Auto Accept, and remote revocation.
 - Unit-test execution, static analysis, dependency/license review, and real-device performance tests.
 - Further UI, error-state, accessibility, and resource-limit review.
