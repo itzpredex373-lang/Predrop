@@ -29,7 +29,7 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
     private final String localDeviceId;
     private final String peerDeviceId;
     private volatile Runnable closeListener;
-    private boolean closed;
+    private volatile boolean closed;
 
     private AuthenticatedTlsSession(SSLSocket socket, byte[] key,
                                     String localDeviceId, String peerDeviceId) throws IOException {
@@ -142,7 +142,7 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
     public String getLocalDeviceId() { return localDeviceId; }
     public String getPeerDeviceId() { return peerDeviceId; }
 
-    public void setCloseListener(Runnable listener) {
+    public synchronized void setCloseListener(Runnable listener) {
         this.closeListener = listener;
         if (closed && listener != null) listener.run();
     }
