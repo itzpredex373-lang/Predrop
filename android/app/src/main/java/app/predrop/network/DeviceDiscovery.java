@@ -1,0 +1,100 @@
+package app.predrop.network;
+
+import android.content.Context;
+import android.net.nsd.NsdManager;
+import android.net.nsd.NsdServiceInfo;
+import android.os.Handler;
+import android.os.Looper;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Discovers only devices advertising the Predrop service.
+ * The transfer listener is intentionally not registered until the authenticated server exists.
+ */
+public final class DeviceDiscovery {
+    public static final String SERVICE_TYPE = "_predrop._tcp.";
+    public interface Listener {
+        void onDevicesChanged(List<Peer> peers);
+        void onError(String message);
+    }
+    public static final class Peer {
+        public final String name;
+        public final String host;
+        public final int port;
+        Peer(String name, String host, int port) {
+            this.name = name; this.host = host; this.port = port;
+        }
+    }
+
+    private final NsdManager nsd;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final List<Peer> peers = new ArrayList<>();
+    private NsdManager.DiscoveryListener discovery;
+    private boolean running;
+
+    public DeviceDiscovery(Context context) {
+        nsd = (NsdManager) context.getApplicationContext().getSystemService(Context.NSD_SERVICE);
+    }
+
+    public synchronized void start(Listener listener) {
+        if (running) return;
+        if (nsd == null) { listener.onError("Android network service discovery is unavailable."); return; }
+        running = true;
+        peers.clear();
+        discovery = new NsdManager.DiscoveryListener() {
+            @Override public void onDiscoveryStarted(String type) { }
+            @Override public void onServiceFound(NsdServiceInfo service) {
+                if (!SERVICE_TYPE.equals(service.getServiceType())) return;
+                nsd.resolveService(service, new NsdManager.ResolveListener() {
+                    @Override public void onResolveFailed(NsdServiceInfo info, int error) {
+                        notifyError(listener, "Could not resolve a nearby Predrop device.");
+                    }
+                    @Override public void onServiceResolved(NsdServiceInfo info) {
+                        if (info.getHost() == null || info.getPort() <= 0) return;
+                        Peer peer = new Peer(info.getServiceName(), info.getHost().getHostAddress(), info.getPort());
+                        synchronized (DeviceDiscovery.this) {
+                            boolean duplicate = false;
+                            for (Peer p : peers) if (p.name.equals(peer.name) && p.host.equals(peer.host)) duplicate = true;
+                            if (!duplicate) peers.add(peer);
+                            publish(listener);
+                        }
+                    }
+                });
+            }
+            @Override public void onServiceLost(NsdServiceInfo service) {
+                synchronized (DeviceDiscovery.this) {
+                    for (int i = peers.size() - 1; i >= 0; i--) if (peers.get(i).name.equals(service.getServiceName())) peers.remove(i);
+                    publish(listener);
+                }
+            }
+            @Override public void onStartDiscoveryFailed(String type, int error) {
+                stop(); notifyError(listener, "Predrop discovery could not start (error " + error + ").");
+            }
+            @Override public void onStopDiscoveryFailed(String type, int error) {
+                stop(); notifyError(listener, "Predrop discovery could not stop (error " + error + ").");
+            }
+            @Override public void onDiscoveryStopped(String type) { }
+        };
+        try { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery); }
+        catch (RuntimeException e) { running = false; notifyError(listener, "Discovery failed: " + e.getMessage()); }
+    }
+
+    public synchronized void stop() {
+        if (!running) return;
+        running = false;
+        if (nsd != null && discovery != null) {
+            try { nsd.stopServiceDiscovery(discovery); } catch (RuntimeException ignored) { }
+        }
+        discovery = null;
+    }
+
+    public synchronized List<Peer> snapshot() { return Collections.unmodifiableList(new ArrayList<>(peers)); }
+    private void publish(Listener listener) {
+        List<Peer> copy = snapshot();
+        main.post(() -> listener.onDevicesChanged(copy));
+    }
+    private void notifyError(Listener listener, String message) { main.post(() -> listener.onError(message)); }
+}
