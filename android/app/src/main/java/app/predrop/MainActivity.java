@@ -224,8 +224,13 @@ public class MainActivity extends Activity {
 
     private void addUri(Uri uri) {
         if (uri == null || queuedUris.contains(uri)) return;
-        queuedUris.add(uri);
-        if (pendingQueue != null) pendingQueue.add(uri);
+        try {
+            if (pendingQueue != null) pendingQueue.add(uri);
+            queuedUris.add(uri);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Could not add file to Predrop's queue: " + e.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private int dp(float value) {
