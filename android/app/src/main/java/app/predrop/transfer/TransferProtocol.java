@@ -427,20 +427,32 @@ public final class TransferProtocol {
             throw new IOException("Receiver rejected the transfer.");
         }
         String tempName = "predrop-" + transferId + ".part";
-        if (root.findFile(tempName) != null) {
-            safeReject(requestStore, request.requestId);
-            sendDecision(session, false);
-            throw new IOException("A temporary transfer already exists.");
+        androidx.documentfile.provider.DocumentFile temp = root.findFile(tempName);
+        if (temp != null && (!temp.isFile() || temp.length() < 0 || temp.length() > size)) {
+            temp.delete();
+            temp = null;
         }
-        androidx.documentfile.provider.DocumentFile temp =
-                root.createFile("application/octet-stream", tempName);
+        if (temp == null) temp = root.createFile("application/octet-stream", tempName);
         if (temp == null || !tempName.equals(temp.getName())) {
             if (temp != null) temp.delete();
             safeReject(requestStore, request.requestId);
             sendDecision(session, false);
             throw new IOException("Could not create a temporary file in the selected folder.");
         }
+        long resumeOffset = temp.length();
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        if (resumeOffset > 0) {
+            try (InputStream prefix = context.getContentResolver().openInputStream(temp.getUri())) {
+                if (prefix == null) throw new IOException("Could not verify the saved partial file.");
+                byte[] prefixBuffer = new byte[64 * 1024];
+                int prefixCount;
+                while ((prefixCount = prefix.read(prefixBuffer)) != -1) {
+                    if (prefixCount > 0) digest.update(prefixBuffer, 0, prefixCount);
+                }
+            }
+        }
         boolean finalized = false;
+        boolean keepPartial = false;
         try {
             try {
                 requestStore.accept(request.requestId, android.os.SystemClock.elapsedRealtime());
@@ -448,11 +460,12 @@ public final class TransferProtocol {
                 sendDecision(session, false);
                 throw new IOException("The receiver approval expired.", expired);
             }
-            sendDecision(session, true);
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            long received = 0;
+            sendDecision(session, true, resumeOffset);
+            keepPartial = true;
+            if (progress != null && resumeOffset > 0) progress.onProgress(resumeOffset, size);
+            long received = resumeOffset;
             try (java.io.OutputStream output = context.getContentResolver()
-                    .openOutputStream(temp.getUri(), "w")) {
+                    .openOutputStream(temp.getUri(), resumeOffset > 0 ? "wa" : "w")) {
                 if (output == null) throw new IOException("Could not open the temporary receive file.");
                 while (true) {
                     control.checkpoint();
@@ -472,9 +485,15 @@ public final class TransferProtocol {
             if (!"finish".equals(finish.optString("type"))
                     || finish.optLong("size", -1) != size || received != size
                     || !actualHash.equalsIgnoreCase(finish.optString("sha256"))) {
+                keepPartial = false;
+                temp.delete();
                 throw new IOException("File size or SHA-256 verification failed.");
             }
-            if (root.findFile(name) != null) throw new IOException("Destination file already exists.");
+            if (root.findFile(name) != null) {
+                keepPartial = false;
+                temp.delete();
+                throw new IOException("Destination file already exists.");
+            }
             if (!temp.renameTo(name)) throw new IOException("The selected provider could not finalize the received file.");
             androidx.documentfile.provider.DocumentFile saved = root.findFile(name);
             if (saved == null || !saved.isFile()) throw new IOException("Finalized file could not be verified.");
@@ -486,7 +505,7 @@ public final class TransferProtocol {
             sendControl(session, complete);
             return new Result(name, received, actualHash, null, saved.getUri());
         } finally {
-            if (!finalized && temp.exists()) temp.delete();
+            if (!finalized && !keepPartial && temp.exists()) temp.delete();
         }
     }
 
