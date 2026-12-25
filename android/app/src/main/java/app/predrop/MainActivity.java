@@ -410,9 +410,8 @@ public class MainActivity extends Activity {
             int count = Math.min(10, history.size());
             for (int i = 0; i < count; i++) {
                 TransferHistoryStore.Entry entry = history.get(i);
-                String when = android.text.format.DateFormat.getMediumDateFormat(this)
-                        .format(new java.util.Date(entry.timestamp)) + " "
-                        + android.text.format.DateFormat.getTimeFormat(this)
+                String when = java.text.DateFormat.getDateTimeInstance(
+                        java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
                         .format(new java.util.Date(entry.timestamp));
                 LinearLayout item = column();
                 item.addView(label(entry.direction + "  •  " + entry.fileName, 13, WHITE, true));
