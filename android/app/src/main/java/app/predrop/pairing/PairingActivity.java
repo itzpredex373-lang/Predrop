@@ -87,7 +87,7 @@ public final class PairingActivity extends Activity {
         root.addView(title);
 
         status = new TextView(this);
-        status.setText("Create a QR on one device, scan it on the other, then scan the reciprocal QR.");
+        status.setText("One scan per device. Create a QR here, scan it on the other device, then scan its QR back.");
         status.setTextColor(Color.LTGRAY);
         status.setTextSize(14);
         root.addView(status);
@@ -115,19 +115,21 @@ public final class PairingActivity extends Activity {
         codeLabel.setGravity(Gravity.CENTER);
         root.addView(codeLabel);
 
-        waitButton = button("Wait for partner connection", () -> waitForPartner());
+        waitButton = button("Waiting for partner…", () -> waitForPartner());
         root.addView(waitButton);
-        connectButton = button("Connect to partner", () -> connectToPartner());
+        waitButton.setVisibility(android.view.View.GONE);
+        connectButton = button("Retry connection", () -> connectToPartner());
         root.addView(connectButton);
+        connectButton.setVisibility(android.view.View.GONE);
 
         confirmationInput = new EditText(this);
         confirmationInput.setSingleLine(true);
-        confirmationInput.setHint("Enter the 8-character code shown on both devices");
+        confirmationInput.setHint("Compare this code on both devices");
         confirmationInput.setTextColor(Color.WHITE);
         confirmationInput.setHintTextColor(Color.GRAY);
         root.addView(confirmationInput);
 
-        trustButton = button("I verified the code — Trust device", () -> approveAndTrust());
+        trustButton = button("Approve & trust device", () -> approveAndTrust());
         root.addView(trustButton);
         rejectButton = button("Reject pairing", () -> rejectPairing());
         root.addView(rejectButton);
@@ -206,6 +208,8 @@ public final class PairingActivity extends Activity {
                         + "). Ask that device to scan this reciprocal QR, then wait for its connection.");
                 waitButton.setEnabled(true);
                 createButton.setEnabled(false);
+                // The reciprocal QR is ready; start listening automatically so no extra tap is needed.
+                waitForPartner();
             } else {
                 peerTicket = scanned;
                 serverRole = false;
@@ -229,18 +233,23 @@ public final class PairingActivity extends Activity {
         if (!serverRole || peerTicket == null) return;
         waitButton.setEnabled(false);
         status.setText("Your pairing username is visible nearby. Waiting for the other device…");
-        pairingAdvertiser = new PairingAdvertiser(this);
-        pairingAdvertiser.start(this, PAIRING_PORT,
-                message -> runOnUiThread(() -> status.setText(message)));
         worker.execute(() -> {
             try {
                 InetAddress address = firstLocalAddress();
                 AuthenticatedTlsSession established = PairingTls.acceptOne(
-                        this, localId, address, PAIRING_PORT, peerTicket, new HandshakeReplayGuard());
+                        this, localId, address, PAIRING_PORT, peerTicket, new HandshakeReplayGuard(),
+                        () -> runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            pairingAdvertiser = new PairingAdvertiser(this);
+                            pairingAdvertiser.start(this, PAIRING_PORT,
+                                    message -> runOnUiThread(() -> status.setText(message)));
+                            status.setText("Ready. Keep this screen open while the other device connects.");
+                        }));
                 runOnUiThread(() -> onAuthenticated(established));
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     waitButton.setEnabled(true);
+                    waitButton.setVisibility(android.view.View.VISIBLE);
                     showError("Pairing connection failed: " + e.getMessage());
                 });
             }
@@ -255,6 +264,7 @@ public final class PairingActivity extends Activity {
     private void findPartnerByUsername() {
         if (serverRole || peerTicket == null) return;
         connectButton.setEnabled(false);
+        connectButton.setVisibility(android.view.View.GONE);
         status.setText("Finding @" + peerTicket.displayName + " nearby…");
         if (pairingDiscovery != null) pairingDiscovery.stop();
         pairingDiscovery = new PairingDeviceDiscovery(this);
@@ -271,6 +281,7 @@ public final class PairingActivity extends Activity {
                     } catch (Exception e) {
                         runOnUiThread(() -> {
                             connectButton.setEnabled(true);
+                            connectButton.setVisibility(android.view.View.VISIBLE);
                             showError("Could not connect to @" + displayName
                                     + ". Keep both devices awake on the same Wi-Fi/hotspot and tap Find again.");
                         });
@@ -280,6 +291,7 @@ public final class PairingActivity extends Activity {
             @Override public void onFailure(String message) {
                 if (isFinishing()) return;
                 connectButton.setEnabled(true);
+                connectButton.setVisibility(android.view.View.VISIBLE);
                 status.setText(message);
             }
         });
@@ -295,7 +307,8 @@ public final class PairingActivity extends Activity {
             rejectButton.setEnabled(true);
             waitButton.setEnabled(false);
             connectButton.setEnabled(false);
-            status.setText("Secure peer authentication succeeded. Compare the code on both screens, then enter it below to approve.");
+            confirmationInput.setText(confirmationCode);
+            status.setText("Secure connection established. Compare the code on both devices, then tap Approve & trust.");
         } catch (Exception e) {
             established.close();
             showError("Could not complete pairing authentication: " + e.getMessage());
