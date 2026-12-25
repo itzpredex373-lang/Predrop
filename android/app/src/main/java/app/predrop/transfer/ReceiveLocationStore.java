@@ -1,0 +1,35 @@
+package app.predrop.transfer;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.Uri;
+
+/** Persists the user-selected SAF receive folder URI. */
+public final class ReceiveLocationStore {
+    private static final String PREFS = "predrop_receive_location_v1";
+    private static final String TREE_URI = "tree_uri";
+    private final SharedPreferences preferences;
+
+    public ReceiveLocationStore(Context context) {
+        preferences = context.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    public synchronized void setTreeUri(Uri uri) {
+        if (uri == null || !"content".equals(uri.getScheme())) {
+            throw new IllegalArgumentException("A valid Android folder URI is required.");
+        }
+        if (!preferences.edit().putString(TREE_URI, uri.toString()).commit()) {
+            throw new IllegalStateException("Could not save receive folder.");
+        }
+    }
+
+    public synchronized Uri getTreeUri() {
+        String value = preferences.getString(TREE_URI, null);
+        return value == null ? null : Uri.parse(value);
+    }
+
+    public synchronized void clear() {
+        preferences.edit().remove(TREE_URI).commit();
+    }
+}
