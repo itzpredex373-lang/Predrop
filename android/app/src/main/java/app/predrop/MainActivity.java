@@ -23,6 +23,9 @@ import android.widget.TextView;
 import app.predrop.network.DeviceDiscovery;
 import app.predrop.security.TrustedDeviceStore;
 import app.predrop.transfer.PendingFileQueue;
+import app.predrop.transfer.TransferForegroundService;
+import app.predrop.transfer.IncomingTransferRequests;
+import app.predrop.transfer.TransferProtocol;
 
 import java.util.ArrayList;
 import java.util.List;
