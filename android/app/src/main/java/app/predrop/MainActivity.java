@@ -1109,7 +1109,7 @@ public class MainActivity extends Activity {
 
     private void exportTransferHistory() {
         List<TransferHistoryStore.Entry> entries = new TransferHistoryStore(this).list();
-        StringBuilder report = new StringBuilder("Predrop transfer history\\n");
+        StringBuilder report = new StringBuilder("Predrop transfer history\n");
         for (TransferHistoryStore.Entry entry : entries) {
             report.append(entry.direction).append(" | ").append(entry.fileName)
                     .append(" | ").append(formatBytes(entry.bytes)).append(" | ")
