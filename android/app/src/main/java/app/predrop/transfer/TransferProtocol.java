@@ -142,6 +142,15 @@ public final class TransferProtocol {
                                     IncomingTransferRequests requestStore, ApprovalHandler approval,
                                     long remainingQuota, TransferControl control,
                                     ProgressListener progress) throws Exception {
+        return receiveOne(context, session, destinationDirectory, trustedStore, requestStore,
+                approval, remainingQuota, control, progress, null);
+    }
+
+    public static Result receiveOne(Context context, AuthenticatedTlsSession session,
+                                    File destinationDirectory, TrustedDeviceStore trustedStore,
+                                    IncomingTransferRequests requestStore, ApprovalHandler approval,
+                                    long remainingQuota, TransferControl control,
+                                    ProgressListener progress, PeerRateLimiter rateLimiter) throws Exception {
         if (control == null) throw new IllegalArgumentException("Transfer control is required.");
         if (context == null || session == null || destinationDirectory == null
                 || requestStore == null || approval == null) {
@@ -162,6 +171,11 @@ public final class TransferProtocol {
             throw new RemoteRevocationException();
         }
         if (!"offer".equals(offer.optString("type"))) throw new IOException("Invalid transfer offer.");
+        if (rateLimiter != null && !rateLimiter.allow(
+                session.getPeerDeviceId(), System.currentTimeMillis())) {
+            sendDecision(session, false);
+            throw new IOException("This device has sent too many transfer requests. Try again later.");
+        }
         String name = validateName(offer.optString("name"));
         long size = offer.optLong("size", -1);
         String transferId = offer.optString("transferId");
@@ -288,6 +302,15 @@ public final class TransferProtocol {
                                           IncomingTransferRequests requestStore, ApprovalHandler approval,
                                           long remainingQuota, TransferControl control,
                                           ProgressListener progress) throws Exception {
+        return receiveOneToTree(context, session, treeUri, trustedStore, requestStore,
+                approval, remainingQuota, control, progress, null);
+    }
+
+    public static Result receiveOneToTree(Context context, AuthenticatedTlsSession session,
+                                          Uri treeUri, TrustedDeviceStore trustedStore,
+                                          IncomingTransferRequests requestStore, ApprovalHandler approval,
+                                          long remainingQuota, TransferControl control,
+                                          ProgressListener progress, PeerRateLimiter rateLimiter) throws Exception {
         if (context == null || session == null || treeUri == null || requestStore == null
                 || approval == null || control == null) {
             throw new IllegalArgumentException("Missing SAF receive parameters.");
@@ -312,6 +335,11 @@ public final class TransferProtocol {
             throw new RemoteRevocationException();
         }
         if (!"offer".equals(offer.optString("type"))) throw new IOException("Invalid transfer offer.");
+        if (rateLimiter != null && !rateLimiter.allow(
+                session.getPeerDeviceId(), System.currentTimeMillis())) {
+            sendDecision(session, false);
+            throw new IOException("This device has sent too many transfer requests. Try again later.");
+        }
         String name = validateName(offer.optString("name"));
         long size = offer.optLong("size", -1);
         String transferId = offer.optString("transferId");
