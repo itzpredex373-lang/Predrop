@@ -94,7 +94,10 @@ public final class PendingFileQueue {
         catch (Exception e) { return new JSONObject(); }
     }
 
-    public synchronized void clear() { save(Collections.emptyList()); }
+    public synchronized void clear() {
+        save(Collections.emptyList());
+        preferences.edit().remove(TRANSFER_IDS).commit();
+    }
 
     private boolean isOwnedFile(Uri uri) {
         if (uri == null || !"file".equals(uri.getScheme()) || uri.getPath() == null) return false;
