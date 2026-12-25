@@ -735,7 +735,11 @@ public class MainActivity extends Activity {
         if (receiveTree != null) {
             androidx.documentfile.provider.DocumentFile folder =
                     androidx.documentfile.provider.DocumentFile.fromTreeUri(this, receiveTree);
-            if (folder != null && folder.getName() != null) receiveFolderName = folder.getName();
+            if (folder == null || !folder.exists() || !folder.isDirectory() || !folder.canWrite()) {
+                receiveFolderName = "Unavailable — choose again or reset to Predrop Downloads";
+            } else if (folder.getName() != null) {
+                receiveFolderName = folder.getName();
+            }
         }
         content.addView(label("Receive folder: " + receiveFolderName, 13, MUTED, false));
         gap(content, 8);
