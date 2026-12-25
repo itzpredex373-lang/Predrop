@@ -80,11 +80,11 @@ This is the implementation contract for the Android-first release. A feature is 
 
 ## Current implementation status
 
-Implemented Android source modules include encrypted trusted-device storage, installation identity, reciprocal QR pairing, on-device QR generation/scanning, one-time ticket replay protection, mutual certificate-pinned TLS pairing, HMAC challenge-response, trusted-peer TLS reconnection, local service discovery/advertisement, a foreground transfer service, receiver consent, bounded file streaming, SHA-256 verification, temporary-file finalization, and cooperative pause/cancel controls.
+Implemented Android source modules include encrypted trusted-device storage, installation identity, reciprocal QR pairing, on-device QR generation/scanning, one-time ticket replay protection, mutual certificate-pinned TLS pairing, HMAC challenge-response, trusted-peer TLS reconnection, private-interface-only local service discovery/advertisement, a foreground transfer service, receiver consent notifications, bounded file streaming, SHA-256 verification, temporary-file finalization, cooperative pause/cancel controls, and best-effort remote trust revocation with active-session closure.
 
 Important remaining gaps:
 - Source has not yet been built or run on a real Android device. Unit tests have been added but have not been executed.
-- Remote trust revocation and invalidation of already-open sessions are not implemented.
+- Remote revocation is implemented as an authenticated best-effort request; offline peers cannot be remotely updated until they reconnect.
 - Transfer retry/resume, progress/speed/ETA, SAF receive-folder selection, rate limits, and abandoned-file cleanup remain pending.
 - The current implementation has not undergone a dependency audit, static analysis, interoperability testing, or independent security review.
 
