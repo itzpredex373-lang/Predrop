@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 
+import java.io.File;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 
@@ -17,10 +19,12 @@ public final class PendingFileQueue {
     private static final String ITEMS = "items";
     private static final int MAX_ITEMS = 500;
     private final SharedPreferences preferences;
+    private final File sharedInbox;
 
     public PendingFileQueue(Context context) {
-        preferences = context.getApplicationContext()
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Context app = context.getApplicationContext();
+        preferences = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        sharedInbox = new File(app.getFilesDir(), "shared_inbox");
     }
 
     public synchronized List<Uri> getAll() {
@@ -30,7 +34,8 @@ public final class PendingFileQueue {
             List<Uri> result = new ArrayList<>();
             for (int i = 0; i < array.length(); i++) {
                 String value = array.optString(i, "");
-                if (value.startsWith("content://")) result.add(Uri.parse(value));
+                Uri uri = Uri.parse(value);
+                if ("content".equals(uri.getScheme()) || isOwnedFile(uri)) result.add(uri);
             }
             return Collections.unmodifiableList(result);
         } catch (JSONException e) {
@@ -40,7 +45,7 @@ public final class PendingFileQueue {
     }
 
     public synchronized void add(Uri uri) {
-        if (uri == null || !"content".equals(uri.getScheme())) return;
+        if (uri == null || (!"content".equals(uri.getScheme()) && !isOwnedFile(uri))) return;
         List<Uri> items = new ArrayList<>(getAll());
         if (items.contains(uri)) return;
         if (items.size() >= MAX_ITEMS) throw new IllegalStateException("The pending queue is full.");
@@ -55,6 +60,14 @@ public final class PendingFileQueue {
     }
 
     public synchronized void clear() { save(Collections.emptyList()); }
+
+    private boolean isOwnedFile(Uri uri) {
+        if (uri == null || !"file".equals(uri.getScheme()) || uri.getPath() == null) return false;
+        try {
+            String root = sharedInbox.getCanonicalPath() + File.separator;
+            return new File(uri.getPath()).getCanonicalPath().startsWith(root);
+        } catch (Exception e) { return false; }
+    }
 
     private void save(List<Uri> items) {
         JSONArray array = new JSONArray();
