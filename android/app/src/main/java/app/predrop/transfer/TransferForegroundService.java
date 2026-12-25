@@ -219,7 +219,7 @@ public final class TransferForegroundService extends Service {
         try {
             ensureForegroundForTransfer();
         } catch (RuntimeException startFailure) {
-            activeSendJobs.remove(sendKey, jobId);
+            activeSendJobs.remove(sendKey);
             notifyError("Could not start the transfer service: " + startFailure.getMessage());
             return null;
         }
@@ -256,7 +256,7 @@ public final class TransferForegroundService extends Service {
             } finally {
                 activeControls.remove(jobId);
                 activePeerIds.remove(jobId);
-                activeSendJobs.remove(sendKey, jobId);
+                activeSendJobs.remove(sendKey);
                 progressTrackers.remove(jobId);
                 releaseTransferWakeLockIfIdle();
                 stopForegroundWhenIdle();
@@ -265,7 +265,7 @@ public final class TransferForegroundService extends Service {
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             activeControls.remove(jobId);
             activePeerIds.remove(jobId);
-            activeSendJobs.remove(sendKey, jobId);
+            activeSendJobs.remove(sendKey);
             progressTrackers.remove(jobId);
             releaseTransferWakeLockIfIdle();
             stopForegroundWhenIdle();
