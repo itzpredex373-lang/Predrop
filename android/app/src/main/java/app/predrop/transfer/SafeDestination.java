@@ -9,12 +9,7 @@ public final class SafeDestination {
 
     public static File resolve(File root, String requestedName) throws IOException {
         if (root == null || requestedName == null) throw new IOException("Invalid destination.");
-        if (requestedName.trim().isEmpty() || requestedName.length() > 255
-                || requestedName.equals(".") || requestedName.equals("..")
-                || requestedName.contains("/") || requestedName.contains("\\")
-                || requestedName.matches(".*[\\p{Cntrl}].*")) {
-            throw new IOException("Unsafe file name.");
-        }
+        SafeFileName.validate(requestedName);
         File canonicalRoot = root.getCanonicalFile();
         File candidate = new File(canonicalRoot, requestedName).getCanonicalFile();
         String prefix = canonicalRoot.getPath() + File.separator;
