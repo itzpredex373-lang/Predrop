@@ -10,7 +10,8 @@ public class SafeFileNameTest {
 
     @Test public void rejectsTraversalAndWindowsReservedNames() throws Exception {
         String[] unsafe = {"../escape.txt", "folder\\escape.txt", "CON", "nul.txt",
-                "LPT1.log", "name:stream", "trailing.", "trailing "};
+                "LPT1.log", "CONIN$", "CONOUT$.txt", "COM¹.log", "LPT².txt",
+                "name:stream", "trailing.", "trailing "};
         for (String name : unsafe) {
             try {
                 SafeFileName.validate(name);
