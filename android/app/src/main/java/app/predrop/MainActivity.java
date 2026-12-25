@@ -930,12 +930,13 @@ public class MainActivity extends Activity {
             if (data.getClipData() != null) {
                 for (int i = 0; i < data.getClipData().getItemCount(); i++) {
                     Uri uri = data.getClipData().getItemAt(i).getUri();
-                    keepPermission(data, uri);
-                    addUri(uri);
+                    if (keepPermission(data, uri)) addUri(uri);
+                    else showMessage("Android could not keep access to " + displayName(uri)
+                            + ". Please choose it again from the system file picker.");
                 }
             } else if (data.getData() != null) {
-                keepPermission(data, data.getData());
-                addUri(data.getData());
+                if (keepPermission(data, data.getData())) addUri(data.getData());
+                else showMessage("Android could not keep access to the selected file. Please choose it again.");
             }
         } catch (Exception e) {
             showMessage("Could not add selected file: " + e.getMessage());
@@ -944,11 +945,18 @@ public class MainActivity extends Activity {
         render();
     }
 
-    private void keepPermission(Intent data, Uri uri) {
+    private boolean keepPermission(Intent data, Uri uri) {
+        if (uri == null) return false;
+        if (!"content".equals(uri.getScheme())) return false;
+        int flags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        if (flags == 0) return false;
         try {
-            int flags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
-            if (flags != 0) getContentResolver().takePersistableUriPermission(uri, flags);
-        } catch (Exception ignored) { }
+            getContentResolver().takePersistableUriPermission(uri, flags);
+            return true;
+        } catch (SecurityException e) {
+            android.util.Log.w("Predrop", "Could not persist selected file permission.", e);
+            return false;
+        }
     }
 
     private String displayName(Uri uri) {
