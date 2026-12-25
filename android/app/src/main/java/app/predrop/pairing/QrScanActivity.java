@@ -1,7 +1,6 @@
 package app.predrop.pairing;
 
 import android.Manifest;
-import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -10,6 +9,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.ComponentActivity;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.Preview;
@@ -29,7 +29,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** On-device QR scanner. Camera frames are processed locally and never uploaded. */
-public final class QrScanActivity extends Activity {
+public final class QrScanActivity extends ComponentActivity {
     public static final String EXTRA_QR_VALUE = "app.predrop.extra.QR_VALUE";
     private static final int CAMERA_REQUEST = 72;
     private final AtomicBoolean completed = new AtomicBoolean(false);
