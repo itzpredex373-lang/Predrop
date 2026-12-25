@@ -136,6 +136,12 @@ public final class SessionCrypto {
         return mac.doFinal(data);
     }
 
+    public static String hex(byte[] bytes) {
+        StringBuilder out = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) out.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+        return out.toString();
+    }
+
     private static byte[] concat(byte[]... values) {
         int size = 0;
         for (byte[] value : values) size += value.length;
