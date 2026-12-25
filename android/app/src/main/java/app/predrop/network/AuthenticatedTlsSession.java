@@ -79,7 +79,15 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         byte[] key = SessionCrypto.deriveSessionKey(peerSecret, localId, serverId,
                 clientNonce, serverNonce);
         socket.setSoTimeout(0);
-        return new AuthenticatedTlsSession(socket, key, localId, expectedPeerId);
+        try {
+            return new AuthenticatedTlsSession(socket, key, localId, expectedPeerId);
+        } finally {
+            Arrays.fill(key, (byte) 0);
+            Arrays.fill(clientNonce, (byte) 0);
+            Arrays.fill(serverNonce, (byte) 0);
+            Arrays.fill(serverProof, (byte) 0);
+            Arrays.fill(clientProof, (byte) 0);
+        }
     }
 
     public static AuthenticatedTlsSession asServer(
@@ -117,7 +125,15 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         byte[] key = SessionCrypto.deriveSessionKey(peerSecret, clientId, localId,
                 clientNonce, serverNonce);
         socket.setSoTimeout(0);
-        return new AuthenticatedTlsSession(socket, key, localId, expectedPeerId);
+        try {
+            return new AuthenticatedTlsSession(socket, key, localId, expectedPeerId);
+        } finally {
+            Arrays.fill(key, (byte) 0);
+            Arrays.fill(clientNonce, (byte) 0);
+            Arrays.fill(serverNonce, (byte) 0);
+            Arrays.fill(serverProof, (byte) 0);
+            Arrays.fill(clientProof, (byte) 0);
+        }
     }
 
     /** Send one bounded data chunk. Higher-level protocol must define file metadata and ordering. */
