@@ -115,6 +115,13 @@ public final class PairingTicket {
     public byte[] copyNonce() { return ticketNonce.clone(); }
     public byte[] copyCertificatePin() { return certificatePin.clone(); }
 
+    /** Clear in-memory bootstrap material after pairing completes or is rejected. */
+    public void destroy() {
+        java.util.Arrays.fill(secret, (byte) 0);
+        java.util.Arrays.fill(ticketNonce, (byte) 0);
+        java.util.Arrays.fill(certificatePin, (byte) 0);
+    }
+
     /** Short human-comparable code; never use it as the authentication secret. */
     public String confirmationCode() throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256")
