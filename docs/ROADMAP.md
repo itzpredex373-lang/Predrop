@@ -36,7 +36,8 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [ ] Add retry and safe resume after a connection drop.
 - [ ] Add transfer history and cleanup for abandoned partial/imported files.
 - [x] Add user-selected SAF receive-folder support.
-- [ ] Add request rate limits and stronger concurrent-session/resource limits.
+- [x] Add bounded worker queues and global/per-peer concurrent-session limits.
+- [ ] Add per-peer request rate limits.
 - [ ] Add archive-specific validation before any future archive extraction feature.
 
 ## Phase 4 — Android completion and release gate
