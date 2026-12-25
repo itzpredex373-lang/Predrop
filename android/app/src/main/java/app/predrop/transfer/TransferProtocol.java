@@ -133,8 +133,17 @@ public final class TransferProtocol {
             throw new IOException("Destination folder is not writable.");
         }
         File finalFile = SafeDestination.resolve(destinationDirectory, name);
+        String peerDisplayName = session.getPeerDeviceId();
+        if (trustedStore != null) {
+            for (TrustedDeviceStore.TrustedDevice device : trustedStore.listTrustedDevices()) {
+                if (device.deviceId.equals(session.getPeerDeviceId())) {
+                    peerDisplayName = device.displayName;
+                    break;
+                }
+            }
+        }
         IncomingTransferRequests.Request request = requestStore.create(
-                session.getPeerDeviceId(), session.getPeerDeviceId(), name, size,
+                session.getPeerDeviceId(), peerDisplayName, name, size,
                 System.currentTimeMillis());
 
         IncomingRequestPolicy.Decision policy = IncomingRequestPolicy.evaluate(
