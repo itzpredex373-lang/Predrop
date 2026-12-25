@@ -27,10 +27,10 @@ public final class DeviceAdvertiser {
         NsdServiceInfo service = new NsdServiceInfo();
         service.setServiceName("Predrop-" + shortId);
         String displayName = new DeviceProfileStore(context).getDisplayName();
-        service.setAttribute("deviceName", displayName.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        service.setAttribute("deviceName", displayName);
         service.setServiceType(DeviceDiscovery.SERVICE_TYPE);
         service.setPort(port);
-        service.setAttribute("deviceId", id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        service.setAttribute("deviceId", id);
 
         registration = new NsdManager.RegistrationListener() {
             @Override public void onRegistrationFailed(NsdServiceInfo info, int errorCode) {
