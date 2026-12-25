@@ -1,13 +1,13 @@
 package app.predrop.transfer;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 /** Rejects ZIP paths that collide on case-insensitive or hierarchical filesystems. */
 public final class PortableArchivePathRegistry {
-    private final Map<String, Boolean> paths = new HashMap<>();
+    private final Map<String, Boolean> paths = new TreeMap<>();
 
     public synchronized void add(String path, boolean directory) throws IOException {
         if (path == null || path.isEmpty() || path.startsWith("/") || path.endsWith("/")
@@ -34,10 +34,9 @@ public final class PortableArchivePathRegistry {
         }
         if (!directory) {
             String childPrefix = key + "/";
-            for (String existing : paths.keySet()) {
-                if (existing.startsWith(childPrefix)) {
-                    throw new IOException("An archive file cannot replace a folder path.");
-                }
+            String next = ((TreeMap<String, Boolean>) paths).ceilingKey(childPrefix);
+            if (next != null && next.startsWith(childPrefix)) {
+                throw new IOException("An archive file cannot replace a folder path.");
             }
         }
         paths.put(key, directory);
