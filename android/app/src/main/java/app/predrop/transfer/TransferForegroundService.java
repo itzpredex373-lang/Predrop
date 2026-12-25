@@ -70,6 +70,7 @@ public final class TransferForegroundService extends Service {
     private final Map<String, PendingApproval> pendingApprovals = new ConcurrentHashMap<>();
     private final Map<String, TransferControl> activeControls = new ConcurrentHashMap<>();
     private final Map<String, String> activePeerIds = new ConcurrentHashMap<>();
+    private final Map<String, String> activeTransferNames = new ConcurrentHashMap<>();
     private final Map<String, String> activeSendJobs = new ConcurrentHashMap<>();
     private final Map<String, TransferProgress> progressTrackers = new ConcurrentHashMap<>();
     private TrustedDeviceStore trustedStore;
@@ -252,6 +253,7 @@ public final class TransferForegroundService extends Service {
         TransferProgress tracker = new TransferProgress();
         activeControls.put(jobId, control);
         activePeerIds.put(jobId, peerId);
+        activeTransferNames.put(jobId, fileName);
         progressTrackers.put(jobId, tracker);
         acquireTransferWakeLock();
         try {
@@ -281,6 +283,7 @@ public final class TransferForegroundService extends Service {
             } finally {
                 activeControls.remove(jobId);
                 activePeerIds.remove(jobId);
+                activeTransferNames.remove(jobId);
                 activeSendJobs.remove(sendKey);
                 progressTrackers.remove(jobId);
                 releaseTransferWakeLockIfIdle();
@@ -290,6 +293,7 @@ public final class TransferForegroundService extends Service {
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             activeControls.remove(jobId);
             activePeerIds.remove(jobId);
+            activeTransferNames.remove(jobId);
             activeSendJobs.remove(sendKey);
             progressTrackers.remove(jobId);
             releaseTransferWakeLockIfIdle();
@@ -312,6 +316,10 @@ public final class TransferForegroundService extends Service {
 
     public java.util.List<String> getActiveTransferIds() {
         return new java.util.ArrayList<>(activeControls.keySet());
+    }
+
+    public Map<String, String> getActiveTransferNames() {
+        return new java.util.HashMap<>(activeTransferNames);
     }
 
     public Map<String, TransferProgress.Snapshot> getActiveTransferProgress() {
@@ -392,6 +400,7 @@ public final class TransferForegroundService extends Service {
         TransferProgress tracker = new TransferProgress();
         activeControls.put(jobId, control);
         activePeerIds.put(jobId, peer.deviceId);
+        activeTransferNames.put(jobId, "Incoming file");
         progressTrackers.put(jobId, tracker);
         acquireTransferWakeLock();
         control.setCancelAction(session::close);
@@ -429,6 +438,7 @@ public final class TransferForegroundService extends Service {
         } finally {
             activeControls.remove(jobId);
             activePeerIds.remove(jobId);
+            activeTransferNames.remove(jobId);
             progressTrackers.remove(jobId);
             releaseTransferWakeLockIfIdle();
             stopForegroundWhenIdle();
