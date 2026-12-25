@@ -1,0 +1,29 @@
+# Build outputs
+**/bin/
+**/obj/
+**/build/
+**/.gradle/
+**/node_modules/
+dist/
+out/
+
+# IDE and local files
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.iml
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+local.properties
+*.keystore
+*.jks
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
