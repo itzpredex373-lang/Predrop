@@ -104,8 +104,13 @@ public final class TrustedPeerServer implements AutoCloseable {
                 if (peerId == null) throw new SecurityException("Peer certificate is not trusted.");
                 byte[] secret = trustedStore.getPeerSecret(peerId);
                 if (secret == null) throw new SecurityException("Trusted peer credential is unavailable.");
-                AuthenticatedTlsSession session = AuthenticatedTlsSession.asServer(
-                        socket, localInstallationId(), peerId, secret, replayGuard);
+                AuthenticatedTlsSession session;
+                try {
+                    session = AuthenticatedTlsSession.asServer(
+                            socket, localInstallationId(), peerId, secret, replayGuard);
+                } finally {
+                    java.util.Arrays.fill(secret, (byte) 0);
+                }
                 TrustedDeviceStore.TrustedDevice peer = findPeer(peerId);
                 if (peer == null) {
                     session.close();
