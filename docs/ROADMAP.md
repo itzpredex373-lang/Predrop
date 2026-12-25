@@ -4,47 +4,63 @@ Android is the first delivery target. Do not build an APK until the complete And
 
 ## Phase 1 — Android foundation
 - [x] Confirm protocol, folder structure, and security boundaries.
-- [x] Add encrypted Android trusted-device credential storage.
-- [x] Add HMAC-SHA-256 session proof and HKDF-SHA-256 session-key derivation primitives.
-- [x] Disable Android cleartext network traffic.
-- [x] Add initial Android navigation and Home, Send, Transfers, Devices, and Settings screens (feature wiring still in progress).
-- [x] Add persistent random installation identity.\n- [x] Add expiring QR pairing-ticket payload and human confirmation-code primitives (QR scanning/display and mutual approval flow still pending).
-
-## Phase 2 — Android local transfer engine
-- [x] Add Android NSD discovery for Predrop service advertisements and connect it to the nearby-device UI (advertising server and pairing action still pending).
-- [ ] Pair with short-lived QR challenge or manual IP rendezvous.
-- [ ] Implement authenticated TLS transport and peer identity pinning.
-- [ ] Stream files with bounded buffers, adaptive chunks, and progress.
-- [ ] Hash during transfer and verify SHA-256 before finalizing files.
-- [ ] Add quotas, rate limits, safe paths, temporary writes, and storage checks.
-- [ ] Add pause/cancel, retry, and safe resume.
-
-## Phase 3 — Complete Android app
-- [ ] Complete Nearby devices, Send, Receive, Transfers, Devices, and Settings screens (initial navigation/screens exist; Receive and operational workflows remain pending).
+- [x] Add encrypted Android trusted-device credential storage using Android Keystore AES-GCM.
+- [x] Add persistent random installation identity.
+- [x] Add native Home, Send, Transfers, Devices, and Settings screens.
 - [x] Add Android ACTION_SEND and ACTION_SEND_MULTIPLE intake.
-- [x] Add Android SAF multi-file selection and persistent pending-file queue (folder selection remains pending).
-- [ ] Foreground transfer service and persistent notification.
-- [ ] Trusted-device list, remembered reconnection, per-device Auto Accept.
-- [ ] Unknown devices always require explicit Accept/Reject.
-- [ ] Remove Trust revocation and session invalidation.
-- [ ] Security, performance, and real-device tests.
+- [x] Add SAF multi-file selection and a persistent send queue.
+- [x] Add private app storage import for temporary share-sheet grants.
 
-## Phase 4 — Android release gate
-- [ ] Complete all Android features before any release build.
-- [ ] Run static analysis and dependency vulnerability review.
-- [ ] Test trusted reconnection, Auto Accept restrictions, and revocation.
-- [ ] Test large files, multiple files, interruption/resume, and SHA-256 failures.
-- [ ] Benchmark transfer speed with encryption enabled on representative devices.
-- [ ] Only then create the APK; user installs and tests it.
-- [ ] Fix issues and repeat tests until the APK works successfully.
+## Phase 2 — Android pairing and authenticated networking
+- [x] Add persistent Android Keystore TLS identity and certificate fingerprint.
+- [x] Add expiring reciprocal QR tickets with one-time shared secret and certificate pins.
+- [x] Add on-device QR generation and camera scanning.
+- [x] Add manual local-IP pairing fallback.
+- [x] Require a fresh mutual TLS connection and HMAC challenge-response during pairing.
+- [x] Require local user approval and remote user approval before saving trust.
+- [x] Add QR replay protection and secret zeroization.
+- [x] Add pinned TLS 1.2+ client and server primitives.
+- [x] Add trusted-peer reconnection without repeating QR pairing.
+- [x] Add Android NSD discovery and Predrop service advertisement.
+
+## Phase 3 — Android transfer engine
+- [x] Add bounded-memory file streaming.
+- [x] Add incoming file Accept/Reject consent flow.
+- [x] Add trusted-only Auto Accept policy, off by default.
+- [x] Add SHA-256 verification before final file finalization.
+- [x] Add path traversal checks, temporary sibling files, file-size and free-space quotas.
+- [x] Add Android foreground service and persistent transfer notification.
+- [x] Add cooperative pause, resume, and cancel controls.
+- [ ] Add progress, speed, and ETA reporting.
+- [ ] Add retry and safe resume after a connection drop.
+- [ ] Add transfer history and cleanup for abandoned partial/imported files.
+- [ ] Add user-selected SAF receive-folder support.
+- [ ] Add request rate limits and stronger concurrent-session/resource limits.
+- [ ] Add archive-specific validation before any future archive extraction feature.
+
+## Phase 4 — Android completion and release gate
+- [x] Add initial JUnit tests for session proof, key derivation, replay guard, and incoming request validation.
+- [ ] Run unit tests and Android static analysis.
+- [ ] Review all third-party dependencies and licenses/security advisories.
+- [ ] Test QR pairing, mismatched codes, rejected approvals, replayed tickets, and expiry on real devices.
+- [ ] Test trusted reconnection after app restart, IP change, and Wi-Fi change.
+- [ ] Test Auto Accept restrictions, trust removal, and active-session invalidation.
+- [ ] Test large files, multiple files, storage exhaustion, interruption, and SHA-256 mismatch.
+- [ ] Benchmark encrypted transfers on representative Android devices.
+- [ ] Complete Android UI and accessibility/error handling.
+- [ ] Only after every Android feature and release gate is complete, build the APK.
+- [ ] User installs/tests the APK; fix issues and repeat tests until successful.
 
 ## Phase 5 — Windows version (only after Android APK succeeds)
-- [ ] Implement the same versioned protocol and security behavior in .NET.
+- [ ] Implement the same versioned pairing and transfer protocol in .NET.
 - [ ] Windows Credential Manager/DPAPI trusted-device storage.
-- [ ] Background receive service and lightweight tray UI.
-- [ ] Send files/folders to paired Android devices.
-- [ ] Windows 10/11 tests and Explorer context-menu integration.
+- [ ] Windows background receive service and tray UI.
+- [ ] Send files/folders between Windows and Android.
+- [ ] Windows 10/11 tests and Explorer right-click “Send to Predrop”.
 - [ ] Build and test the EXE/installer.
 
 ## Release rule
 Do not mark the MVP complete until Android-to-Windows and Windows-to-Android transfers pass real-device tests on reachable Wi-Fi/hotspot networks. Security and performance claims must be backed by tests, not assumptions.
+
+## Current status
+The Android implementation is in progress. Source modules have been committed, but they have not yet been built or run on a device. The checked boxes above indicate code has been added, not that runtime verification has passed. No APK or Windows EXE has been built.
