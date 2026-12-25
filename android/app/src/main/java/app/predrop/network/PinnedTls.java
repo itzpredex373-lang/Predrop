@@ -103,8 +103,9 @@ public final class PinnedTls {
         if (context == null || host == null || host.trim().isEmpty() || port < 1 || port > 65535) {
             throw new IllegalArgumentException("Invalid TLS endpoint.");
         }
-        Socket raw = new Socket(host, port);
+        Socket raw = new Socket();
         try {
+            raw.connect(new java.net.InetSocketAddress(host, port), 10_000);
             SSLSocket socket = (SSLSocket) context.getSocketFactory()
                     .createSocket(raw, host, port, true);
             socket.setEnabledProtocols(supportedProtocols(socket.getSupportedProtocols()));
