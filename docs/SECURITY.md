@@ -55,7 +55,7 @@ This is the implementation contract for the Android-first release. A feature is 
 - Use platform file pickers/SAF and user-selected destinations.
 - Write to an app-controlled temporary file, enforce quotas and free-space checks, verify size and SHA-256, then atomically finalize where supported.
 - Validate archive entry paths before any extraction. Do not auto-extract received archives.
-- Apply request rate limits, maximum concurrent transfers, file-size limits, and bounded memory buffers.
+- Apply per-peer request rate limits, bounded worker queues, maximum concurrent sessions, file-size limits, and bounded memory buffers.
 - Never log file contents, secrets, pairing codes, session tokens, or private paths.
 
 ## Android implementation notes
@@ -85,8 +85,8 @@ Implemented Android source modules include encrypted trusted-device storage, ins
 Important remaining gaps:
 - Source has not yet been built or run on a real Android device. Unit tests have been added but have not been executed.
 - Remote revocation is implemented as an authenticated best-effort request; offline peers cannot be remotely updated until they reconnect.
-- Transfer retry/resume after connection loss, transfer history, abandoned-file cleanup, and per-peer request rate limiting remain pending.
-- Live progress, speed/ETA, and user-selected SAF receive-folder support have source implementations but have not been runtime-tested.
+- Transfer retry/resume after connection loss and cleanup for abandoned partial/imported files remain pending.
+- Live progress, speed/ETA, persistent transfer history, user-selected SAF receive folders, and bounded per-peer request limits have source implementations but have not been runtime-tested.
 - The current implementation has not undergone a dependency audit, static analysis, interoperability testing, or independent security review.
 
 Do not describe Predrop as audited, vulnerability-free, or release-ready until the release gates pass.
