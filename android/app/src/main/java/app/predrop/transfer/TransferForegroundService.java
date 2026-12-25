@@ -211,8 +211,14 @@ public final class TransferForegroundService extends Service {
                 TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control,
                         (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
                 new TransferHistoryStore(this).record("SEND", result.fileName, result.bytes, result.sha256);
-                new PendingFileQueue(this).remove(source);
-                deleteImportedShare(source);
+                boolean queueEntryRemoved = true;
+                try {
+                    new PendingFileQueue(this).remove(source);
+                } catch (RuntimeException bookkeepingError) {
+                    queueEntryRemoved = false;
+                    notifyError("File was sent successfully, but Predrop could not clear its queued entry. Remove it manually to avoid sending it again.");
+                }
+                if (queueEntryRemoved) deleteImportedShare(source);
                 ServiceListener callback = listener;
                 if (callback != null) main.post(() -> callback.onTransferCompleted(result, false));
                 }
