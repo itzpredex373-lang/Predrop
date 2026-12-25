@@ -168,6 +168,13 @@ public final class TransferForegroundService extends Service {
             }
             @Override public void onServerError(String reason) { notifyError(reason); }
         });
+        listening = true;
+        startAdvertiser();
+        updateNotification("Predrop is receiving on your local network");
+    }
+
+    private synchronized void startAdvertiser() {
+        if (!listening || advertiser != null) return;
         advertiser = new DeviceAdvertiser(this);
         advertiser.start(this, TrustedPeerServer.DEFAULT_PORT, new DeviceAdvertiser.Listener() {
             @Override public void onRegistered(String serviceName) {
@@ -175,8 +182,20 @@ public final class TransferForegroundService extends Service {
             }
             @Override public void onError(String message) { notifyError(message); }
         });
-        listening = true;
-        updateNotification("Predrop is receiving on your local network");
+    }
+
+    /** Re-publish the public device label after the user changes it in Settings. */
+    public synchronized void refreshAdvertisement() {
+        if (!listening) return;
+        if (advertiser != null) {
+            advertiser.stop();
+            advertiser = null;
+        }
+        main.postDelayed(() -> {
+            synchronized (TransferForegroundService.this) {
+                startAdvertiser();
+            }
+        }, 750L);
     }
 
     public synchronized void stopListening() {
