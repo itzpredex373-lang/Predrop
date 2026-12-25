@@ -77,6 +77,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        // The service may finish queued sends while this Activity is in the background.
+        // Refresh persisted state instead of keeping stale in-memory queue entries.
+        queuedUris.clear();
+        queuedUris.addAll(pendingQueue.getAll());
         bindService(new Intent(this, TransferForegroundService.class), serviceConnection, BIND_AUTO_CREATE);
     }
 
