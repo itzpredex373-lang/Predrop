@@ -155,25 +155,51 @@ public class MainActivity extends Activity {
 
     private Uri importSharedUri(Uri source) {
         if (source == null) return null;
+        File target = null;
         try {
             File inbox = new File(getFilesDir(), "shared_inbox");
             if (!inbox.exists() && !inbox.mkdirs()) throw new java.io.IOException("Cannot create share inbox.");
+            long maxBytes = 2L * 1024 * 1024 * 1024;
+            android.os.StatFs stats = new android.os.StatFs(inbox.getAbsolutePath());
+            long available = Math.max(0L, stats.getAvailableBytes() - 64L * 1024 * 1024);
+            long size = -1;
+            if ("file".equals(source.getScheme()) && source.getPath() != null) {
+                size = new File(source.getPath()).length();
+            } else {
+                try (Cursor cursor = getContentResolver().query(source,
+                        new String[]{OpenableColumns.SIZE}, null, null, null)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        int index = cursor.getColumnIndex(OpenableColumns.SIZE);
+                        if (index >= 0 && !cursor.isNull(index)) size = cursor.getLong(index);
+                    }
+                } catch (Exception ignored) { }
+            }
+            if (size > maxBytes || (size >= 0 && size > available)) {
+                throw new java.io.IOException("Shared file exceeds Predrop's safe import/storage limit.");
+            }
             String name = displayName(source).replaceAll("[^A-Za-z0-9._ -]", "_").trim();
             if (name.isEmpty() || name.equals(".") || name.equals("..")) name = "shared-file";
             if (name.length() > 120) name = name.substring(name.length() - 120);
-            File target = new File(inbox, UUID.randomUUID().toString() + "_" + name);
+            target = new File(inbox, UUID.randomUUID().toString() + "_" + name);
+            long copied = 0;
             try (InputStream input = getContentResolver().openInputStream(source);
                  FileOutputStream output = new FileOutputStream(target, false)) {
                 if (input == null) throw new java.io.IOException("Cannot read shared file.");
                 byte[] buffer = new byte[64 * 1024];
                 int count;
                 while ((count = input.read(buffer)) != -1) {
-                    if (count > 0) output.write(buffer, 0, count);
+                    if (count == 0) continue;
+                    if (copied > maxBytes - count || copied > available - count) {
+                        throw new java.io.IOException("Shared file exceeded the available import quota.");
+                    }
+                    output.write(buffer, 0, count);
+                    copied += count;
                 }
                 output.getFD().sync();
             }
             return Uri.fromFile(target);
         } catch (Exception e) {
+            if (target != null && target.exists()) target.delete();
             Toast.makeText(this, "Could not import shared file: " + e.getMessage(), Toast.LENGTH_LONG).show();
             return null;
         }
