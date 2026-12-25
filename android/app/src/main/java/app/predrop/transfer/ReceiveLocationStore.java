@@ -20,9 +20,11 @@ public final class ReceiveLocationStore {
         if (uri == null || !"content".equals(uri.getScheme())) {
             throw new IllegalArgumentException("A valid Android folder URI is required.");
         }
+        Uri previous = getTreeUri();
         if (!preferences.edit().putString(TREE_URI, uri.toString()).commit()) {
             throw new IllegalStateException("Could not save receive folder.");
         }
+        if (previous != null && !previous.equals(uri)) releasePermission(previous);
     }
 
     public synchronized Uri getTreeUri() {
@@ -36,26 +38,28 @@ public final class ReceiveLocationStore {
         if (!preferences.edit().remove(TREE_URI).commit()) {
             throw new IllegalStateException("Could not reset receive folder.");
         }
-        if (previous != null) {
-            for (android.content.UriPermission permission
-                    : context.getContentResolver().getPersistedUriPermissions()) {
-                if (!previous.equals(permission.getUri())) continue;
-                int flags = 0;
-                if (permission.isReadPermission()) {
-                    flags |= android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION;
-                }
-                if (permission.isWritePermission()) {
-                    flags |= android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
-                }
-                if (flags != 0) {
-                    try {
-                        context.getContentResolver().releasePersistableUriPermission(previous, flags);
-                    } catch (SecurityException ignored) {
-                        // The user or document provider may already have revoked the grant.
-                    }
-                }
-                break;
+        if (previous != null) releasePermission(previous);
+    }
+
+    private void releasePermission(Uri uri) {
+        for (android.content.UriPermission permission
+                : context.getContentResolver().getPersistedUriPermissions()) {
+            if (!uri.equals(permission.getUri())) continue;
+            int flags = 0;
+            if (permission.isReadPermission()) {
+                flags |= android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION;
             }
+            if (permission.isWritePermission()) {
+                flags |= android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+            }
+            if (flags != 0) {
+                try {
+                    context.getContentResolver().releasePersistableUriPermission(uri, flags);
+                } catch (SecurityException ignored) {
+                    // The user or document provider may already have revoked the grant.
+                }
+            }
+            break;
         }
     }
 }
