@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.StatFs;
+import android.os.PowerManager;
 
 import java.io.File;
 import java.util.concurrent.CountDownLatch;
@@ -67,6 +68,7 @@ public final class TransferForegroundService extends Service {
     private TrustedDeviceStore trustedStore;
     private TrustedPeerServer server;
     private DeviceAdvertiser advertiser;
+    private PowerManager.WakeLock transferWakeLock;
     private volatile ServiceListener listener;
     private volatile boolean listening;
 
@@ -145,6 +147,7 @@ public final class TransferForegroundService extends Service {
         activeControls.put(jobId, control);
         activePeerIds.put(jobId, peerId);
         progressTrackers.put(jobId, tracker);
+        acquireTransferWakeLock();
         try {
             transferWorkers.execute(() -> {
             try (app.predrop.network.AuthenticatedTlsSession session =
@@ -162,12 +165,14 @@ public final class TransferForegroundService extends Service {
                 activeControls.remove(jobId);
                 activePeerIds.remove(jobId);
                 progressTrackers.remove(jobId);
+                releaseTransferWakeLockIfIdle();
             }
             });
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             activeControls.remove(jobId);
             activePeerIds.remove(jobId);
             progressTrackers.remove(jobId);
+            releaseTransferWakeLockIfIdle();
             notifyError("Predrop is busy. Wait for an active transfer to finish.");
         }
         return jobId;
@@ -254,6 +259,7 @@ public final class TransferForegroundService extends Service {
         activeControls.put(jobId, control);
         activePeerIds.put(jobId, peer.deviceId);
         progressTrackers.put(jobId, tracker);
+        acquireTransferWakeLock();
         control.setCancelAction(session::close);
         try (app.predrop.network.AuthenticatedTlsSession active = session) {
             android.net.Uri selectedTree = new ReceiveLocationStore(this).getTreeUri();
@@ -288,6 +294,24 @@ public final class TransferForegroundService extends Service {
             activeControls.remove(jobId);
             activePeerIds.remove(jobId);
             progressTrackers.remove(jobId);
+            releaseTransferWakeLockIfIdle();
+        }
+    }
+
+    private synchronized void acquireTransferWakeLock() {
+        if (transferWakeLock != null && transferWakeLock.isHeld()) return;
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        if (power == null) return;
+        transferWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Predrop:Transfer");
+        transferWakeLock.setReferenceCounted(false);
+        transferWakeLock.acquire(30L * 60L * 1000L);
+    }
+
+    private synchronized void releaseTransferWakeLockIfIdle() {
+        if (!activeControls.isEmpty()) return;
+        if (transferWakeLock != null) {
+            try { if (transferWakeLock.isHeld()) transferWakeLock.release(); } catch (RuntimeException ignored) { }
+            transferWakeLock = null;
         }
     }
 
@@ -420,6 +444,12 @@ public final class TransferForegroundService extends Service {
     @Override public void onDestroy() {
         stopListening();
         transferWorkers.shutdownNow();
+        synchronized (this) {
+            if (transferWakeLock != null) {
+                try { if (transferWakeLock.isHeld()) transferWakeLock.release(); } catch (RuntimeException ignored) { }
+                transferWakeLock = null;
+            }
+        }
         super.onDestroy();
     }
 }
