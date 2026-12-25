@@ -37,10 +37,8 @@ public final class IncomingTransferRequests {
                                         String fileName, long fileSize, long now) {
         if (authenticatedDeviceId == null || authenticatedDeviceId.trim().isEmpty())
             throw new SecurityException("An authenticated sender is required.");
-        if (fileName == null || fileName.trim().isEmpty() || fileName.length() > 255
-                || fileName.contains("/") || fileName.contains("\\")
-                || fileName.matches(".*[\\p{Cntrl}].*"))
-            throw new IllegalArgumentException("Unsafe file name.");
+        try { SafeFileName.validate(fileName); }
+        catch (java.io.IOException e) { throw new IllegalArgumentException("Unsafe file name.", e); }
         if (fileSize < 0) throw new IllegalArgumentException("Invalid file size.");
         expire(now);
         int pending = 0;
