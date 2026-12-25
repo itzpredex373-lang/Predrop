@@ -488,7 +488,7 @@ public class MainActivity extends Activity {
         manualPeerIpField.setHintTextColor(MUTED);
         manualPeerIpField.setHint("Manual receiver IP (USB / discovery fallback)");
         manualPeerIpField.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+                | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         content.addView(manualPeerIpField, params(dp(52)));
         gap(content, 8);
         content.addView(action("Pair a new device", true,
@@ -612,6 +612,14 @@ public class MainActivity extends Activity {
     }
 
     private void sendQueuedFiles(String host, int port, String peerId) {
+        if (!app.predrop.network.PrivateAddressValidator.isPrivateLiteral(host)) {
+            showMessage("Enter a valid private IPv4 or local IPv6 address. Public IPs and hostnames are not allowed.");
+            return;
+        }
+        if (port < 1 || port > 65535 || !trustedStore.isTrusted(peerId)) {
+            showMessage("The selected device is not trusted or the connection details are invalid.");
+            return;
+        }
         if (queuedUris.isEmpty()) {
             Toast.makeText(this, "Choose files before sending.", Toast.LENGTH_SHORT).show();
             return;
