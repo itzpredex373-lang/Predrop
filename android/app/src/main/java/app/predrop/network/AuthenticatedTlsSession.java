@@ -139,7 +139,7 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
     /** Send one bounded data chunk. Higher-level protocol must define file metadata and ordering. */
     public synchronized void sendChunk(byte[] data, int offset, int length) throws IOException {
         ensureOpen();
-        if (data == null || offset < 0 || length < 0 || offset + length > data.length
+        if (data == null || offset < 0 || length < 0 || length > data.length - offset
                 || length > MAX_CHUNK_BYTES) throw new IllegalArgumentException("Invalid transfer chunk.");
         output.writeInt(length);
         output.write(data, offset, length);
@@ -149,10 +149,20 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
     /** Returns null only for a clean end-of-stream before a new chunk header. */
     public synchronized byte[] receiveChunk() throws IOException {
         ensureOpen();
-        final int length;
-        try { length = input.readInt(); }
-        catch (EOFException e) { return null; }
-        if (length < 0 || length > MAX_CHUNK_BYTES) throw new IOException("Invalid transfer chunk length.");
+        // Distinguish a clean EOF before a frame from a truncated 1-3 byte header.
+        int first = input.read();
+        if (first == -1) return null;
+        int second = input.read();
+        int third = input.read();
+        int fourth = input.read();
+        if ((second | third | fourth) < 0) {
+            throw new EOFException("Truncated Predrop transfer frame header.");
+        }
+        int length = ((first & 0xff) << 24) | ((second & 0xff) << 16)
+                | ((third & 0xff) << 8) | (fourth & 0xff);
+        if (length < 0 || length > MAX_CHUNK_BYTES) {
+            throw new IOException("Invalid transfer chunk length.");
+        }
         byte[] chunk = new byte[length];
         input.readFully(chunk);
         return chunk;
