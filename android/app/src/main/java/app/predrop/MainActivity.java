@@ -545,7 +545,13 @@ public class MainActivity extends Activity {
                 if (index >= 0) name = c.getString(index);
             }
         } catch (Exception ignored) { }
-        return name == null ? "Selected file" : name;
+        if (name == null) return "Selected file";
+        if ("file".equals(uri.getScheme()) && name.length() > 37
+                && name.substring(0, 36).matches("[0-9a-fA-F-]{36}")
+                && name.charAt(36) == '_') {
+            name = name.substring(37);
+        }
+        return name;
     }
 
     private void showMessage(String message) {
