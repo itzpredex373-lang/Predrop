@@ -35,7 +35,8 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add authenticated remote trust revocation and close active sessions for the revoked peer.
 - [x] Add progress, speed, and ETA reporting.
 - [ ] Add retry and safe resume after a connection drop.
-- [ ] Add transfer history and cleanup for abandoned partial/imported files.
+- [x] Add bounded persistent transfer history.
+- [ ] Add cleanup for abandoned partial/imported files.
 - [x] Add user-selected SAF receive-folder support.
 - [x] Add bounded worker queues and global/per-peer concurrent-session limits.
 - [x] Add bounded per-peer incoming transfer request rate limits.
