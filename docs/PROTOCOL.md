@@ -27,6 +27,7 @@ A QR ticket temporarily carries a one-time pairing secret. It is not a permanent
 - If certificate pinning or HMAC verification fails, close the connection. Never downgrade to cleartext or unauthenticated transport.
 
 ## Transfer session
+- Every transfer control envelope carries protocol version `1`; peers reject missing or unsupported versions.
 - Each transfer begins with a bounded metadata offer containing a random transfer ID, safe filename, and declared byte size.
 - The receiver validates the metadata, available storage, and configured quota before prompting for approval.
 - Auto Accept is consulted only after the peer has authenticated and is present in the trusted-device store with Auto Accept explicitly enabled.
