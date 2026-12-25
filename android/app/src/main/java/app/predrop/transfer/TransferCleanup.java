@@ -65,7 +65,8 @@ public final class TransferCleanup {
             if (root == null || !root.isDirectory() || !root.canWrite()) return;
             for (DocumentFile item : root.listFiles()) {
                 String name = item.getName();
-                if (item.isFile() && name != null && name.startsWith("predrop-") && name.endsWith(".part")) {
+                if (item.isFile() && name != null
+                        && name.matches("predrop-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\\.part")) {
                     long modified = item.lastModified();
                     if (modified > 0 && now - modified > PARTIAL_TTL_MS) item.delete();
                 }
