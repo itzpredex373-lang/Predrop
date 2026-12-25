@@ -75,7 +75,7 @@ public final class DeviceDiscovery {
                         synchronized (DeviceDiscovery.this) {
                             boolean duplicate = false;
                             for (Peer p : peers) if (p.name.equals(peer.name) && p.host.equals(peer.host)) duplicate = true;
-                            if (!duplicate) peers.add(peer);
+                            if (!duplicate && peers.size() < 64) peers.add(peer);
                             publish(listener);
                         }
                     }
