@@ -33,7 +33,9 @@ public final class PairingTicketReplayStore {
         }
         String key = "n_" + Base64.encodeToString(
                 MessageDigest.getInstance("SHA-256").digest(nonce), Base64.NO_WRAP);
-        if (preferences.contains(key)) return false;
+        Object previous = entries.get(key);
+        if (previous instanceof Long && (Long) previous > now) return false;
+        editor.remove(key);
         if (active >= MAX_TICKETS) {
             for (Map.Entry<String, ?> entry : entries.entrySet()) {
                 if (entry.getKey().startsWith("n_")) { editor.remove(entry.getKey()); break; }
