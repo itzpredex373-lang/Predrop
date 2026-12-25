@@ -545,7 +545,7 @@ public class MainActivity extends Activity {
                     13, Color.rgb(255, 150, 130), false));
         }
         gap(content, 12);
-        content.addView(label("Unknown devices cannot be auto-accepted. Pairing and remote revocation remain pending.",
+        content.addView(label("Unknown devices cannot start transfers before pairing. Remote trust removal is sent when the peer is reachable.",
                 12, MUTED, false));
     }
 
@@ -675,7 +675,7 @@ public class MainActivity extends Activity {
         heading("Settings", "Predrop keeps sharing local and under your control.");
         card(content, label("Privacy\nNo account, cloud upload or external relay is part of the design.",
                 14, WHITE, false));
-        card(content, label("Security\nEncrypted local trust storage exists. Pairing and authenticated network transport are pending.",
+        card(content, label("Security\nEncrypted local trust storage, reciprocal QR pairing and pinned TLS are implemented in source; real-device verification is still required.",
                 14, WHITE, false));
         card(content, label("Storage\nFiles are selected through Android's system document picker.",
                 14, WHITE, false));
