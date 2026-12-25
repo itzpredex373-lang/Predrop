@@ -317,25 +317,12 @@ public final class PairingActivity extends Activity {
     }
 
     private InetAddress firstLocalAddress() throws Exception {
-        Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-        if (interfaces == null) throw new IllegalStateException("No network interface.");
-        java.util.List<InetAddress> fallback = new java.util.ArrayList<>();
-        while (interfaces.hasMoreElements()) {
-            NetworkInterface network = interfaces.nextElement();
-            if (!network.isUp() || network.isLoopback() || network.isVirtual()) continue;
-            String name = network.getName().toLowerCase(java.util.Locale.ROOT);
-            boolean preferred = name.contains("wlan") || name.contains("wifi")
-                    || name.contains("ap") || name.contains("rndis") || name.contains("usb");
-            Enumeration<InetAddress> addresses = network.getInetAddresses();
-            while (addresses.hasMoreElements()) {
-                InetAddress address = addresses.nextElement();
-                if (address.isLoopbackAddress() || address.isAnyLocalAddress()
-                        || address.isMulticastAddress() || address.isLinkLocalAddress()) continue;
-                if (preferred) return address;
-                fallback.add(address);
-            }
+        java.util.List<InetAddress> addresses =
+                app.predrop.network.LocalNetworkAddresses.getLocalAddresses();
+        for (InetAddress address : addresses) {
+            if (address.getAddress().length == 4) return address;
         }
-        if (!fallback.isEmpty()) return fallback.get(0);
+        if (!addresses.isEmpty()) return addresses.get(0);
         throw new IllegalStateException("Connect both devices to the same reachable Wi-Fi, hotspot or USB network.");
     }
 
