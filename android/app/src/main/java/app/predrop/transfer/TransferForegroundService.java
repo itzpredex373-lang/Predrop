@@ -44,6 +44,7 @@ public final class TransferForegroundService extends Service {
     public interface ServiceListener {
         void onIncomingRequest(IncomingTransferRequests.Request request, ApprovalDecision decision);
         void onTransferCompleted(TransferProtocol.Result result, boolean incoming);
+        void onTransferProgress(String jobId, TransferProgress.Snapshot progress);
         void onTrustRemoved(String deviceId, boolean remoteConfirmed);
         void onServiceError(String message);
     }
@@ -59,6 +60,7 @@ public final class TransferForegroundService extends Service {
     private final Map<String, PendingApproval> pendingApprovals = new ConcurrentHashMap<>();
     private final Map<String, TransferControl> activeControls = new ConcurrentHashMap<>();
     private final Map<String, String> activePeerIds = new ConcurrentHashMap<>();
+    private final Map<String, TransferProgress> progressTrackers = new ConcurrentHashMap<>();
     private TrustedDeviceStore trustedStore;
     private TrustedPeerServer server;
     private DeviceAdvertiser advertiser;
@@ -136,12 +138,15 @@ public final class TransferForegroundService extends Service {
                            android.net.Uri source, String fileName) {
         String jobId = UUID.randomUUID().toString();
         TransferControl control = new TransferControl();
+        TransferProgress tracker = new TransferProgress();
         activeControls.put(jobId, control);
         activePeerIds.put(jobId, peerId);
+        progressTrackers.put(jobId, tracker);
         transferWorkers.execute(() -> {
             try (app.predrop.network.AuthenticatedTlsSession session =
                          new TrustedPeerClient(this, trustedStore).connect(host, port, peerId)) {
-                TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control);
+                TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control,
+                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
                 ServiceListener callback = listener;
                 if (callback != null) main.post(() -> callback.onTransferCompleted(result, false));
             } catch (Exception e) {
@@ -149,6 +154,7 @@ public final class TransferForegroundService extends Service {
             } finally {
                 activeControls.remove(jobId);
                 activePeerIds.remove(jobId);
+                progressTrackers.remove(jobId);
             }
         });
         return jobId;
@@ -156,6 +162,21 @@ public final class TransferForegroundService extends Service {
 
     public java.util.List<String> getActiveTransferIds() {
         return new java.util.ArrayList<>(activeControls.keySet());
+    }
+
+    public Map<String, TransferProgress.Snapshot> getActiveTransferProgress() {
+        Map<String, TransferProgress.Snapshot> snapshot = new java.util.HashMap<>();
+        for (Map.Entry<String, TransferProgress> entry : progressTrackers.entrySet()) {
+            snapshot.put(entry.getKey(), entry.getValue().snapshot());
+        }
+        return snapshot;
+    }
+
+    private void reportProgress(String jobId, TransferProgress tracker, long bytes, long total) {
+        TransferProgress.Snapshot snapshot = tracker.update(bytes, total);
+        if (!tracker.shouldNotify()) return;
+        ServiceListener callback = listener;
+        if (callback != null) main.post(() -> callback.onTransferProgress(jobId, snapshot));
     }
 
     public void removeTrustedDevice(String peerId, String host, int port) {
@@ -202,8 +223,10 @@ public final class TransferForegroundService extends Service {
                                  app.predrop.network.AuthenticatedTlsSession session) {
         String jobId = UUID.randomUUID().toString();
         TransferControl control = new TransferControl();
+        TransferProgress tracker = new TransferProgress();
         activeControls.put(jobId, control);
         activePeerIds.put(jobId, peer.deviceId);
+        progressTrackers.put(jobId, tracker);
         try (app.predrop.network.AuthenticatedTlsSession active = session) {
             android.net.Uri selectedTree = new ReceiveLocationStore(this).getTreeUri();
             TransferProtocol.Result result;
@@ -211,7 +234,8 @@ public final class TransferForegroundService extends Service {
                 long quota = 2L * 1024 * 1024 * 1024;
                 result = TransferProtocol.receiveOneToTree(
                         this, active, selectedTree, trustedStore, requests,
-                        request -> awaitUserApproval(request), quota, control);
+                        request -> awaitUserApproval(request), quota, control,
+                        (bytes, total) -> reportProgress(jobId, tracker, bytes, total));
             } else {
                 File downloads = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                 if (downloads == null) downloads = new File(getFilesDir(), "received");
@@ -234,6 +258,7 @@ public final class TransferForegroundService extends Service {
         } finally {
             activeControls.remove(jobId);
             activePeerIds.remove(jobId);
+            progressTrackers.remove(jobId);
         }
     }
 
