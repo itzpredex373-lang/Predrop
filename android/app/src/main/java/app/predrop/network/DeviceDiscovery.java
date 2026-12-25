@@ -47,6 +47,7 @@ public final class DeviceDiscovery {
     }
 
     public synchronized void start(Listener listener) {
+        if (listener == null) throw new IllegalArgumentException("Discovery listener is required.");
         if (running) return;
         if (nsd == null) { listener.onError("Android network service discovery is unavailable."); return; }
         running = true;
@@ -81,8 +82,15 @@ public final class DeviceDiscovery {
                 Peer peer = new Peer(safeDeviceName(advertisedName), info.getHost().getHostAddress(),
                         info.getPort(), deviceId, info.getServiceName());
                         synchronized (DeviceDiscovery.this) {
+                            // Resolution callbacks can arrive after stop() or out of order.
+                            if (!running) return;
                             boolean duplicate = false;
-                            for (Peer p : peers) if (p.name.equals(peer.name) && p.host.equals(peer.host)) duplicate = true;
+                            for (Peer p : peers) {
+                                if (p.deviceId.equals(peer.deviceId) && p.host.equals(peer.host)) {
+                                    duplicate = true;
+                                    break;
+                                }
+                            }
                             if (!duplicate && peers.size() < 64) peers.add(peer);
                             publish(listener);
                         }
