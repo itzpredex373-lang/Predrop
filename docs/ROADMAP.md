@@ -39,9 +39,10 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Allow retry from the persistent send queue after a failed transfer.
 - [ ] Add safe resume from the last verified offset after a connection drop.
 - [x] Add bounded persistent transfer history.
-- [x] Add cleanup for stale temporary partials and unqueued private share imports.
+- [x] Add cleanup for stale temporary partials and unqueued private share imports; SAF cleanup matches only Predrop UUID partial names.
 - [x] Add user-selected SAF receive-folder support.
 - [x] Add bounded worker queues and global/per-peer concurrent-session limits.
+- [x] Prevent duplicate queued sends to the same peer and refresh the persisted send queue when the Android UI returns from the background.
 - [x] Close newly authenticated sockets when the receive-worker queue is saturated; queued outgoing jobs check cancellation before connecting.
 - [x] Add bounded per-peer incoming transfer request rate limits.
 - [ ] Add archive-specific validation before any future archive extraction feature.
