@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private static final int MUTED = Color.rgb(151, 166, 187);
     private static final int WHITE = Color.WHITE;
     private static final int PICK_FILES = 101;
+    private static final int REQUEST_NOTIFICATIONS = 102;
 
     private final List<Uri> queuedUris = new ArrayList<>();
     private TrustedDeviceStore trustedStore;
@@ -395,6 +396,17 @@ public class MainActivity extends Activity {
     }
 
     private void startReceiving() {
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                    REQUEST_NOTIFICATIONS);
+            return;
+        }
+        startReceivingService();
+    }
+
+    private void startReceivingService() {
         Intent intent = new Intent(this, TransferForegroundService.class);
         intent.setAction(TransferForegroundService.ACTION_START);
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -403,6 +415,18 @@ public class MainActivity extends Activity {
             startService(intent);
         }
         Toast.makeText(this, "Starting Predrop receiving…", Toast.LENGTH_SHORT).show();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_NOTIFICATIONS) {
+            if (grantResults.length > 0
+                    && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                startReceivingService();
+            } else {
+                showMessage("Notification permission is needed to show persistent transfer status. Enable it to start receiving.");
+            }
+        }
     }
 
     private void sendQueuedFiles(DeviceDiscovery.Peer peer) {
