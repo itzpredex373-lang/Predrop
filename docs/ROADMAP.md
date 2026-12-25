@@ -29,7 +29,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add bounded-memory file streaming.
 - [x] Add incoming file Accept/Reject consent flow.
 - [x] Add trusted-only Auto Accept policy, off by default.
-- [x] Add SHA-256 verification before final file finalization.
+- [x] Add SHA-256 verification before final file finalization and reserve temporary destinations before telling the sender to begin.
 - [x] Add path traversal checks, temporary sibling files, file-size and free-space quotas.
 - [x] Reject Windows reserved device names, including CONIN$/CONOUT$ and superscript COM/LPT aliases, for cross-platform-safe filenames.
 - [x] Add Android foreground service and persistent transfer notification.
@@ -40,8 +40,8 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [ ] Add safe resume from the last verified offset after a connection drop.
 - [x] Add bounded persistent transfer history.
 - [x] Add cleanup for stale temporary partials and unqueued private share imports; SAF cleanup matches only Predrop UUID partial names.
-- [x] Add user-selected SAF receive-folder support.
-- [x] Add bounded worker queues and global/per-peer concurrent-session limits.
+- [x] Add user-selected SAF receive-folder support, permission release when changing/resetting the selected folder, and a reset-to-default UI action.
+- [x] Add bounded worker queues and global/per-peer concurrent-session limits, plus idle authenticated-session read timeouts.
 - [x] Prevent duplicate queued sends to the same peer, release reservations on service-start failure, and refresh the persisted send queue when the Android UI returns from the background.
 - [x] Close newly authenticated sockets when the receive-worker queue is saturated; queued outgoing jobs check cancellation before connecting.
 - [x] Add bounded per-peer incoming transfer request rate limits.
