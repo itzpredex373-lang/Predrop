@@ -77,6 +77,7 @@ public final class TransferForegroundService extends Service {
     private DeviceAdvertiser advertiser;
     private PowerManager.WakeLock transferWakeLock;
     private long lastWakeLockRefreshMillis;
+    private long lastProgressNotificationMillis;
     private volatile ServiceListener listener;
     private volatile boolean listening;
     private volatile boolean stopWhenIdle;
@@ -91,7 +92,7 @@ public final class TransferForegroundService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            stopListening();
+            stopListening(true);
             stopWhenIdle = true;
             if (activeControls.isEmpty()) {
                 stopForeground(true);
@@ -134,10 +135,26 @@ public final class TransferForegroundService extends Service {
             }
             return START_STICKY;
         }
-        if (intent == null || ACTION_START.equals(intent.getAction())) {
+        if (intent == null) {
+            if (new TransferPreferences(this).isReceivingEnabled()) {
+                try { startListening(); }
+                catch (Exception e) {
+                    notifyError("Could not restore Predrop receiving: " + e.getMessage());
+                    stopListening(false);
+                    stopForeground(true);
+                    foregroundStarted = false;
+                    return START_NOT_STICKY;
+                }
+            } else {
+                stopForeground(true);
+                foregroundStarted = false;
+                stopSelf(startId);
+                return START_NOT_STICKY;
+            }
+        } else if (ACTION_START.equals(intent.getAction())) {
             try { startListening(); }
             catch (Exception e) {
-                stopListening();
+                stopListening(false);
                 notifyError("Could not start Predrop receiving: " + e.getMessage());
             }
         }
@@ -171,6 +188,7 @@ public final class TransferForegroundService extends Service {
             @Override public void onServerError(String reason) { notifyError(reason); }
         });
         listening = true;
+        new TransferPreferences(this).setReceivingEnabled(true);
         startAdvertiser();
         updateNotification("Predrop is receiving on your local network");
     }
@@ -200,8 +218,11 @@ public final class TransferForegroundService extends Service {
         }, 750L);
     }
 
-    public synchronized void stopListening() {
+    public synchronized void stopListening() { stopListening(true); }
+
+    private synchronized void stopListening(boolean clearSavedState) {
         listening = false;
+        if (clearSavedState) new TransferPreferences(this).setReceivingEnabled(false);
         if (advertiser != null) { advertiser.stop(); advertiser = null; }
         if (server != null) { server.close(); server = null; }
         updateNotification("Predrop receiving is paused");
@@ -307,6 +328,14 @@ public final class TransferForegroundService extends Service {
         if (!tracker.shouldNotify()) return;
         ServiceListener callback = listener;
         if (callback != null) main.post(() -> callback.onTransferProgress(jobId, snapshot));
+        long now = System.currentTimeMillis();
+        if (now - lastProgressNotificationMillis >= 2000L) {
+            lastProgressNotificationMillis = now;
+            int activeCount = activeControls.size();
+            updateNotification(activeCount == 1
+                    ? "Transferring • " + snapshot.percent + "% • " + snapshot.bytesPerSecond + " B/s"
+                    : "Transferring " + activeCount + " files");
+        }
     }
 
     public void removeTrustedDevice(String peerId, String host, int port) {
@@ -591,7 +620,7 @@ public final class TransferForegroundService extends Service {
     @Override public IBinder onBind(Intent intent) { return binder; }
 
     @Override public void onDestroy() {
-        stopListening();
+        stopListening(false);
         for (TransferControl control : activeControls.values()) control.cancel();
         sendWorkers.shutdownNow();
         transferWorkers.shutdownNow();
