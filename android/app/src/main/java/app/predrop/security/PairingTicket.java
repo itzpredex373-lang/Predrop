@@ -48,8 +48,11 @@ public final class PairingTicket {
         byte[] nonce = new byte[SECRET_BYTES];
         RANDOM.nextBytes(secret);
         RANDOM.nextBytes(nonce);
-        return new PairingTicket(deviceId, cleanName(displayName),
+        PairingTicket ticket = new PairingTicket(deviceId, cleanName(displayName),
                 now + MAX_LIFETIME_MS, secret, nonce, certificatePin);
+        java.util.Arrays.fill(secret, (byte) 0);
+        java.util.Arrays.fill(nonce, (byte) 0);
+        return ticket;
     }
 
     public String encode() throws JSONException {
@@ -85,9 +88,20 @@ public final class PairingTicket {
         byte[] nonce = Base64.decode(json.getString("nonce"), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
         byte[] certPin = Base64.decode(json.getString("certPin"), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
         if (secret.length != SECRET_BYTES || nonce.length != SECRET_BYTES || certPin.length != 32) {
+            java.util.Arrays.fill(secret, (byte) 0);
+            java.util.Arrays.fill(nonce, (byte) 0);
+            java.util.Arrays.fill(certPin, (byte) 0);
+            java.util.Arrays.fill(jsonBytes, (byte) 0);
             throw new IllegalArgumentException("Pairing code data is invalid.");
         }
-        return new PairingTicket(id, cleanName(name), expiry, secret, nonce, certPin);
+        try {
+            return new PairingTicket(id, cleanName(name), expiry, secret, nonce, certPin);
+        } finally {
+            java.util.Arrays.fill(secret, (byte) 0);
+            java.util.Arrays.fill(nonce, (byte) 0);
+            java.util.Arrays.fill(certPin, (byte) 0);
+            java.util.Arrays.fill(jsonBytes, (byte) 0);
+        }
     }
 
     /** Create the reciprocal QR ticket after scanning the other device's ticket. */
@@ -105,8 +119,8 @@ public final class PairingTicket {
             throw new IllegalArgumentException("A TLS certificate pin is required.");
         }
         return new PairingTicket(localDeviceId, cleanName(localDisplayName),
-                now + MAX_LIFETIME_MS, scannedPeerTicket.secret,
-                scannedPeerTicket.ticketNonce, localCertificatePin);
+                Math.min(now + MAX_LIFETIME_MS, scannedPeerTicket.expiresAt),
+                scannedPeerTicket.secret, scannedPeerTicket.ticketNonce, localCertificatePin);
     }
 
     public boolean isExpired(long now) { return now >= expiresAt; }
@@ -123,13 +137,18 @@ public final class PairingTicket {
 
     /** Short human-comparable code; never use it as the authentication secret. */
     public String confirmationCode() throws Exception {
-        byte[] digest = MessageDigest.getInstance("SHA-256")
-                .digest(concat(secret, ticketNonce));
-        long value = (((long) digest[0] & 0xff) << 24)
-                | (((long) digest[1] & 0xff) << 16)
-                | (((long) digest[2] & 0xff) << 8)
-                | ((long) digest[3] & 0xff);
-        return String.format(java.util.Locale.ROOT, "%08X", value);
+        byte[] material = concat(secret, ticketNonce);
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(material);
+        try {
+            long value = (((long) digest[0] & 0xff) << 24)
+                    | (((long) digest[1] & 0xff) << 16)
+                    | (((long) digest[2] & 0xff) << 8)
+                    | ((long) digest[3] & 0xff);
+            return String.format(java.util.Locale.ROOT, "%08X", value);
+        } finally {
+            java.util.Arrays.fill(material, (byte) 0);
+            java.util.Arrays.fill(digest, (byte) 0);
+        }
     }
 
     private static void validateIdentity(String id, String name) {
