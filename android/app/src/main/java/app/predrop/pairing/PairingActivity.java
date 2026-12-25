@@ -3,6 +3,8 @@ package app.predrop.pairing;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
@@ -11,7 +13,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -144,6 +145,26 @@ public final class PairingActivity extends Activity {
         Button b = new Button(this);
         b.setText(title);
         b.setAllCaps(false);
+        b.setTextSize(15);
+        b.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        b.setTextColor(Color.WHITE);
+        b.setMinHeight(dp(54));
+        b.setPadding(dp(18), dp(12), dp(18), dp(12));
+        b.setStateListAnimator(null);
+        b.setElevation(dp(2));
+        GradientDrawable shape = new GradientDrawable();
+        boolean primary = title.toLowerCase(java.util.Locale.ROOT).contains("create")
+                || title.toLowerCase(java.util.Locale.ROOT).contains("approve");
+        shape.setColor(primary ? Color.rgb(116, 224, 189) : Color.rgb(39, 54, 74));
+        shape.setCornerRadius(dp(15));
+        android.graphics.drawable.RippleDrawable ripple = new android.graphics.drawable.RippleDrawable(
+                ColorStateList.valueOf(Color.argb(55, 255, 255, 255)), shape, null);
+        b.setBackground(ripple);
+        if (primary) b.setTextColor(Color.rgb(8, 35, 27));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(9);
+        lp.bottomMargin = dp(5);
+        b.setLayoutParams(lp);
         b.setOnClickListener(v -> action.run());
         return b;
     }
@@ -335,7 +356,6 @@ public final class PairingActivity extends Activity {
                 coordinator.commitTrust(new TrustedDeviceStore(this), System.currentTimeMillis());
                 runOnUiThread(() -> {
                     status.setText("Device trusted. Future reconnects can use secure credentials.");
-                    Toast.makeText(this, "Predrop device paired and trusted.", Toast.LENGTH_LONG).show();
                     if (localTicket != null) localTicket.destroy();
                     if (peerTicket != null) peerTicket.destroy();
                     session.close();
@@ -386,7 +406,6 @@ public final class PairingActivity extends Activity {
 
     private void showError(String message) {
         status.setText(message == null ? "Pairing failed." : message);
-        Toast.makeText(this, message == null ? "Pairing failed." : message, Toast.LENGTH_LONG).show();
     }
 
     @Override protected void onDestroy() {
