@@ -459,6 +459,7 @@ public final class TransferProtocol {
     }
 
     private static void sendControl(AuthenticatedTlsSession session, JSONObject value) throws Exception {
+        value.put("version", 1);
         byte[] bytes = value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
         if (bytes.length == 0 || bytes.length > 16 * 1024) throw new IOException("Invalid transfer control message.");
         session.sendChunk(bytes, 0, bytes.length);
@@ -468,8 +469,15 @@ public final class TransferProtocol {
         byte[] bytes = session.receiveChunk();
         if (bytes == null || bytes.length == 0 || bytes.length > 16 * 1024)
             throw new IOException("Missing or invalid transfer control message.");
-        try { return new JSONObject(new String(bytes, java.nio.charset.StandardCharsets.UTF_8)); }
-        catch (JSONException e) { throw new IOException("Malformed transfer control message.", e); }
+        try {
+            JSONObject message = new JSONObject(new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+            if (message.optInt("version", -1) != 1) {
+                throw new IOException("Unsupported Predrop transfer protocol version.");
+            }
+            return message;
+        } catch (JSONException e) {
+            throw new IOException("Malformed transfer control message.", e);
+        }
     }
 
     private static long querySize(ContentResolver resolver, Uri uri) {
