@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private List<DeviceDiscovery.Peer> discoveredPeers = new ArrayList<>();
     private String discoveryStatus = "Discovery has not started.";
     private String currentPage = "Home";
+    private final List<String> pageHistory = new ArrayList<>();
     private LinearLayout content;
     private ScrollView mainScroll;
     private TransferForegroundService transferService;
@@ -354,27 +355,30 @@ public class MainActivity extends Activity {
     }
 
     private void renderAtScrollPosition(int scrollY) {
+        LinearLayout appRoot = column();
+        appRoot.setBackgroundColor(NAVY);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(NAVY);
-        LinearLayout root = column();
-        root.setPadding(dp(20), dp(28), dp(20), dp(24));
+        LinearLayout pageRoot = column();
+        pageRoot.setPadding(dp(20), dp(24), dp(20), dp(20));
         if (android.os.Build.VERSION.SDK_INT >= 35) {
-            root.setOnApplyWindowInsetsListener((view, insets) -> {
+            appRoot.setOnApplyWindowInsetsListener((view, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
-                view.setPadding(dp(20), dp(28) + bars.top, dp(20), dp(24) + bars.bottom);
+                view.setPadding(0, bars.top, 0, bars.bottom);
                 return insets;
             });
         }
-        scroll.addView(root);
+        scroll.addView(pageRoot);
+        appRoot.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(label("◈  Predrop", 21, WHITE, true),
+        top.addView(label("◈  Predrop", 22, WHITE, true),
                 new LinearLayout.LayoutParams(0, -2, 1));
         top.addView(label("LOCAL • PRIVATE", 10, MINT, true));
-        root.addView(top);
-        gap(root, 28);
+        pageRoot.addView(top);
+        gap(pageRoot, 24);
 
         content = column();
         switch (currentPage) {
@@ -384,27 +388,35 @@ public class MainActivity extends Activity {
             case "Settings": renderSettings(); break;
             default: renderHome();
         }
-        root.addView(content, params(-2));
-        gap(root, 18);
+        pageRoot.addView(content, params(-2));
 
+        // Fixed navigation stays visible while page content scrolls.
         LinearLayout nav = new LinearLayout(this);
         nav.setGravity(Gravity.CENTER);
-        String[] pages = {"Home", "Send", "Transfers", "Devices", "Settings"};
-        for (String page : pages) {
-            Button tab = new Button(this);
-            tab.setText(page);
-            tab.setAllCaps(false);
-            tab.setTextSize(10);
-            tab.setMinWidth(0);
-            tab.setPadding(dp(5), 0, dp(5), 0);
-            tab.setTextColor(currentPage.equals(page) ? MINT : MUTED);
-            tab.setBackgroundTintList(ColorStateList.valueOf(NAVY));
-            tab.setOnClickListener(v -> { currentPage = page; render(); if ("Devices".equals(page)) startDiscovery(); });
-            nav.addView(tab, new LinearLayout.LayoutParams(0, dp(48), 1));
+        nav.setPadding(dp(8), dp(7), dp(8), dp(7));
+        nav.setBackgroundColor(PANEL);
+        String[][] pages = {
+                {"⌂", "Home"}, {"↗", "Send"}, {"⇄", "Transfers"},
+                {"▣", "Devices"}, {"⚙", "Settings"}
+        };
+        for (String[] item : pages) {
+            String page = item[1];
+            boolean selected = currentPage.equals(page);
+            TextView tab = label(item[0] + "\\n" + page, 11,
+                    selected ? MINT : MUTED, selected);
+            tab.setGravity(Gravity.CENTER);
+            tab.setPadding(0, dp(7), 0, dp(7));
+            android.graphics.drawable.GradientDrawable bg =
+                    new android.graphics.drawable.GradientDrawable();
+            bg.setColor(selected ? Color.rgb(34, 61, 75) : PANEL);
+            bg.setCornerRadius(dp(12));
+            tab.setBackground(bg);
+            tab.setOnClickListener(v -> navigate(page));
+            nav.addView(tab, new LinearLayout.LayoutParams(0, dp(54), 1));
         }
-        root.addView(nav);
+        appRoot.addView(nav, params(-2));
         mainScroll = scroll;
-        setContentView(scroll);
+        setContentView(appRoot);
         if (scrollY > 0) scroll.post(() -> scroll.scrollTo(0, scrollY));
     }
 
@@ -818,6 +830,8 @@ public class MainActivity extends Activity {
     }
 
     private void navigate(String page) {
+        if (page == null || page.equals(currentPage)) return;
+        pageHistory.add(currentPage);
         currentPage = page;
         render();
         if ("Devices".equals(page)) startDiscovery();
@@ -982,6 +996,21 @@ public class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this)
                 .setTitle("Predrop").setMessage(message)
                 .setPositiveButton("OK", null).show();
+    }
+
+    @Override public void onBackPressed() {
+        if (!pageHistory.isEmpty()) {
+            currentPage = pageHistory.remove(pageHistory.size() - 1);
+            render();
+            if ("Devices".equals(currentPage)) startDiscovery();
+            return;
+        }
+        if (!"Home".equals(currentPage)) {
+            currentPage = "Home";
+            render();
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override protected void onDestroy() {
