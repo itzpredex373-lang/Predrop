@@ -265,6 +265,12 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             if (target != null && target.exists()) target.delete();
             android.util.Log.w("Predrop", "Could not import shared file.", e);
+            String message = "Could not import shared file: " + e.getMessage();
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                }
+            });
             return null;
         }
     }
