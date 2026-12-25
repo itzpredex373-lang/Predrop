@@ -91,6 +91,25 @@ public final class PairingTicket {
         return new PairingTicket(id, cleanName(name), expiry, secret, nonce, certPin);
     }
 
+    /** Create the reciprocal QR ticket after scanning the other device's ticket. */
+    public static PairingTicket createReciprocal(String localDeviceId, String localDisplayName,
+                                                  long now, PairingTicket scannedPeerTicket,
+                                                  byte[] localCertificatePin) {
+        if (scannedPeerTicket == null || scannedPeerTicket.isExpired(now)) {
+            throw new IllegalArgumentException("Scanned pairing ticket has expired.");
+        }
+        validateIdentity(localDeviceId, localDisplayName);
+        if (localDeviceId.equals(scannedPeerTicket.deviceId)) {
+            throw new IllegalArgumentException("Cannot pair a device with itself.");
+        }
+        if (localCertificatePin == null || localCertificatePin.length != 32) {
+            throw new IllegalArgumentException("A TLS certificate pin is required.");
+        }
+        return new PairingTicket(localDeviceId, cleanName(localDisplayName),
+                now + MAX_LIFETIME_MS, scannedPeerTicket.secret,
+                scannedPeerTicket.ticketNonce, localCertificatePin);
+    }
+
     public boolean isExpired(long now) { return now >= expiresAt; }
     public byte[] copySecretForPairingProtocol() { return secret.clone(); }
     public byte[] copyNonce() { return ticketNonce.clone(); }
@@ -99,7 +118,7 @@ public final class PairingTicket {
     /** Short human-comparable code; never use it as the authentication secret. */
     public String confirmationCode() throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256")
-                .digest(concat(secret, ticketNonce, certificatePin, deviceId.getBytes(StandardCharsets.UTF_8)));
+                .digest(concat(secret, ticketNonce));
         long value = (((long) digest[0] & 0xff) << 24)
                 | (((long) digest[1] & 0xff) << 16)
                 | (((long) digest[2] & 0xff) << 8)
