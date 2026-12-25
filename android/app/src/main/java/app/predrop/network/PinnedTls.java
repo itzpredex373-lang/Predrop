@@ -118,6 +118,12 @@ public final class PinnedTls {
         }
     }
 
+    public static void configureServerSocket(javax.net.ssl.SSLServerSocket socket) throws java.io.IOException {
+        if (socket == null) throw new IllegalArgumentException("TLS server socket is required.");
+        socket.setEnabledProtocols(supportedProtocols(socket.getSupportedProtocols()));
+        socket.setNeedClientAuth(true);
+    }
+
     public static void configureServerSocket(SSLSocket socket) throws java.io.IOException {
         if (socket == null) throw new IllegalArgumentException("TLS socket is required.");
         socket.setEnabledProtocols(supportedProtocols(socket.getSupportedProtocols()));
