@@ -10,7 +10,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add an editable Predrop device display name shared by Settings, reciprocal QR pairing, and local discovery advertisement.
 - [x] Add Android ACTION_SEND and ACTION_SEND_MULTIPLE intake.
 - [x] Add SAF multi-file selection and a persistent send queue.
-- [x] Add SAF folder selection packaged as a bounded ZIP archive (never auto-extracted).
+- [x] Add SAF folder selection packaged as a bounded ZIP archive (never auto-extracted), rejecting case-insensitive duplicate paths for Windows compatibility.
 - [x] Add private app storage import for temporary share-sheet grants.
 
 ## Phase 2 — Android pairing and authenticated networking
@@ -23,7 +23,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add QR replay protection and secret zeroization.
 - [x] Add pinned TLS 1.2+ client and server primitives.
 - [x] Add trusted-peer reconnection without repeating QR pairing.
-- [x] Add Android NSD discovery and Predrop service advertisement.
+- [x] Add Android NSD discovery and Predrop service advertisement, with stale-callback guards and identity-based endpoint deduplication.
 
 ## Phase 3 — Android transfer engine
 - [x] Add bounded-memory file streaming.
