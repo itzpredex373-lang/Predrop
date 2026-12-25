@@ -19,6 +19,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Switch;
 
 import app.predrop.network.DeviceDiscovery;
 import app.predrop.pairing.PairingActivity;
@@ -31,6 +32,7 @@ import app.predrop.transfer.TransferProtocol;
 import app.predrop.transfer.ReceiveLocationStore;
 import app.predrop.transfer.FolderArchiveBuilder;
 import app.predrop.transfer.TransferHistoryStore;
+import app.predrop.transfer.TransferPreferences;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -81,12 +83,7 @@ public class MainActivity extends Activity {
             setIntent(new Intent());
         }
         render();
-        if (android.os.Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
-                    REQUEST_NOTIFICATIONS);
-        }
+        promptForUsernameIfNeeded();
     }
 
     @Override protected void onStart() {
@@ -399,7 +396,17 @@ public class MainActivity extends Activity {
                 new LinearLayout.LayoutParams(0, -2, 1));
         top.addView(label("LOCAL • PRIVATE", 10, MINT, true));
         pageRoot.addView(top);
-        gap(pageRoot, 24);
+        gap(pageRoot, 12);
+
+        LinearLayout quickNav = new LinearLayout(this);
+        quickNav.setOrientation(LinearLayout.HORIZONTAL);
+        quickNav.setGravity(Gravity.CENTER);
+        quickNav.addView(topNavButton("⌂  Home", "Home"), new LinearLayout.LayoutParams(0, dp(46), 1));
+        View quickGap = new View(this);
+        quickNav.addView(quickGap, new LinearLayout.LayoutParams(dp(10), 1));
+        quickNav.addView(topNavButton("↗  Send", "Send"), new LinearLayout.LayoutParams(0, dp(46), 1));
+        pageRoot.addView(quickNav);
+        gap(pageRoot, 20);
 
         content = column();
         switch (currentPage) {
@@ -417,8 +424,7 @@ public class MainActivity extends Activity {
         nav.setPadding(dp(8), dp(7), dp(8), dp(7));
         nav.setBackgroundColor(PANEL);
         String[][] pages = {
-                {"⌂", "Home"}, {"↗", "Send"}, {"⇄", "Transfers"},
-                {"▣", "Devices"}, {"⚙", "Settings"}
+                {"⇄", "Transfers"}, {"▣", "Devices"}, {"⚙", "Settings"}
         };
         for (String[] item : pages) {
             String page = item[1];
@@ -439,6 +445,27 @@ public class MainActivity extends Activity {
         mainScroll = scroll;
         setContentView(appRoot);
         if (scrollY > 0) scroll.post(() -> scroll.scrollTo(0, scrollY));
+    }
+
+    private TextView topNavButton(String title, String page) {
+        TextView button = label(title, 14, currentPage.equals(page) ? Color.rgb(8, 35, 27) : WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(roundBackground(currentPage.equals(page) ? MINT : Color.rgb(39, 54, 74), 14));
+        button.setOnClickListener(v -> {
+            if (!page.equals(currentPage)) {
+                pageHistory.add(currentPage);
+                currentPage = page;
+                render();
+            }
+        });
+        return button;
+    }
+
+    private android.graphics.drawable.GradientDrawable roundBackground(int color, int radiusDp) {
+        android.graphics.drawable.GradientDrawable drawable = new android.graphics.drawable.GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radiusDp));
+        return drawable;
     }
 
     private void heading(String title, String subtitle) {
@@ -788,66 +815,145 @@ public class MainActivity extends Activity {
     }
 
     private void renderSettings() {
-        heading("Settings", "Predrop keeps sharing local and under your control.");
-        card(content, label("Privacy\nNo account, cloud upload or external relay is part of the design.",
-                14, WHITE, false));
-        card(content, label("Security\nEncrypted local trust storage, reciprocal QR pairing and pinned TLS are implemented in source; real-device verification is still required.",
-                14, WHITE, false));
-        card(content, label("Storage\nFiles are selected through Android's system document picker.",
-                14, WHITE, false));
-        android.net.Uri receiveTree = new ReceiveLocationStore(this).getTreeUri();
-        String receiveFolderName = "App Downloads (default)";
-        if (receiveTree != null) {
-            androidx.documentfile.provider.DocumentFile folder =
-                    androidx.documentfile.provider.DocumentFile.fromTreeUri(this, receiveTree);
-            if (folder == null || !folder.exists() || !folder.isDirectory() || !folder.canWrite()) {
-                receiveFolderName = "Unavailable — choose again or reset to Predrop Downloads";
-            } else if (folder.getName() != null) {
-                receiveFolderName = folder.getName();
-            }
-        }
-        content.addView(label("Receive folder: " + receiveFolderName, 13, MUTED, false));
-        gap(content, 8);
-        content.addView(action("Choose receive folder", false, this::openReceiveFolderPicker), params(-2));
-        gap(content, 8);
-        content.addView(action("Reset receive folder to Predrop Downloads", false, () -> {
-            try {
-                new ReceiveLocationStore(this).clear();
-                Toast.makeText(this, "Receive folder reset to Predrop Downloads.", Toast.LENGTH_LONG).show();
-                render();
-            } catch (Exception e) {
-                showMessage("Could not reset receive folder: " + e.getMessage());
-            }
-        }), params(-2));
-        gap(content, 8);
-        content.addView(label("PREDROP USERNAME", 11, MINT, true));
-        gap(content, 8);
+        heading("Settings", "Make Predrop work the way you want.");
         DeviceProfileStore profile = new DeviceProfileStore(this);
+
+        LinearLayout usernameCard = column();
+        usernameCard.addView(label("YOUR USERNAME", 11, MINT, true));
+        gap(usernameCard, 8);
         android.widget.EditText deviceNameField = new android.widget.EditText(this);
         deviceNameField.setSingleLine(true);
         deviceNameField.setTextColor(WHITE);
         deviceNameField.setHintTextColor(MUTED);
-        deviceNameField.setHint("@username / device name shown nearby");
+        deviceNameField.setHint("Choose a name other devices can recognize");
         deviceNameField.setText(profile.getDisplayName());
-        content.addView(deviceNameField, params(dp(52)));
-        gap(content, 8);
-        content.addView(action("Save username", true, () -> {
+        deviceNameField.setBackground(roundBackground(Color.rgb(30, 44, 63), 12));
+        deviceNameField.setPadding(dp(14), dp(10), dp(14), dp(10));
+        usernameCard.addView(deviceNameField, params(dp(52)));
+        gap(usernameCard, 8);
+        usernameCard.addView(action("Save username", true, () -> {
             try {
                 profile.setDisplayName(deviceNameField.getText().toString());
                 if (serviceBound && transferService != null && transferService.isListening()) {
                     transferService.refreshAdvertisement();
                 }
-                Toast.makeText(this, "Username saved. Nearby Predrop devices will see the updated label after discovery refresh.",
-                        Toast.LENGTH_LONG).show();
+                showMessage("Username saved.");
             } catch (Exception e) {
-                showMessage("Could not save device name: " + e.getMessage());
+                showMessage("Could not save username: " + e.getMessage());
             }
-        }), params(-2));
-        gap(content, 16);
-        content.addView(label("The device name is only a display label. Predrop still identifies devices using their installation identity and authenticated credentials.",
+        }));
+        card(content, usernameCard);
+
+        TransferPreferences preferences = new TransferPreferences(this);
+        LinearLayout performanceCard = column();
+        performanceCard.addView(label("TRANSFER OPTIMIZATION", 11, MINT, true));
+        gap(performanceCard, 6);
+        performanceCard.addView(label("Choose how Predrop balances speed and memory use.", 13, MUTED, false));
+        gap(performanceCard, 10);
+        String profileName = preferences.getProfile();
+        performanceCard.addView(label("Current mode: " + profileName, 16, WHITE, true));
+        gap(performanceCard, 6);
+        performanceCard.addView(action("Change optimization mode", false, () -> {
+            String[] modes = {TransferPreferences.BATTERY_SAVER,
+                    TransferPreferences.BALANCED, TransferPreferences.PERFORMANCE};
+            String current = preferences.getProfile();
+            int selected = TransferPreferences.BATTERY_SAVER.equals(current) ? 0
+                    : TransferPreferences.PERFORMANCE.equals(current) ? 2 : 1;
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Transfer optimization")
+                    .setSingleChoiceItems(modes, selected, (dialog, which) -> {
+                        try {
+                            preferences.setProfile(modes[which]);
+                            dialog.dismiss();
+                            render();
+                        } catch (Exception e) { showMessage("Could not save mode: " + e.getMessage()); }
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        }));
+        performanceCard.addView(label("Battery saver: 32 KB transfer buffer • Balanced: 64 KB • Performance: 128 KB. Higher buffers can improve throughput but use more memory.",
                 12, MUTED, false));
-        gap(content, 12);
+        card(content, performanceCard);
+
+        LinearLayout receiveCard = column();
+        receiveCard.addView(label("RECEIVING", 11, MINT, true));
+        gap(receiveCard, 6);
+        Switch autoReceive = new Switch(this);
+        autoReceive.setText("Start receiving when Predrop opens");
+        autoReceive.setTextColor(WHITE);
+        autoReceive.setChecked(preferences.isAutoStartReceiving());
+        autoReceive.setOnCheckedChangeListener((buttonView, checked) -> {
+            preferences.setAutoStartReceiving(checked);
+            showMessage(checked ? "Auto-start receiving enabled." : "Auto-start receiving disabled.");
+        });
+        receiveCard.addView(autoReceive);
+        receiveCard.addView(label("When enabled, Predrop starts its local receiving service on launch. Android may show its required silent foreground-service notification.",
+                12, MUTED, false));
+        card(content, receiveCard);
+
+        LinearLayout storageCard = column();
+        storageCard.addView(label("STORAGE", 11, MINT, true));
+        gap(storageCard, 8);
+        android.net.Uri receiveTree = new ReceiveLocationStore(this).getTreeUri();
+        String receiveFolderName = "Predrop Downloads (default)";
+        if (receiveTree != null) {
+            androidx.documentfile.provider.DocumentFile folder =
+                    androidx.documentfile.provider.DocumentFile.fromTreeUri(this, receiveTree);
+            if (folder == null || !folder.exists() || !folder.isDirectory() || !folder.canWrite()) {
+                receiveFolderName = "Unavailable — choose again";
+            } else if (folder.getName() != null) receiveFolderName = folder.getName();
+        }
+        storageCard.addView(label("Receive folder: " + receiveFolderName, 13, WHITE, false));
+        gap(storageCard, 8);
+        storageCard.addView(action("Choose receive folder", false, this::openReceiveFolderPicker));
+        storageCard.addView(action("Reset to Predrop Downloads", false, () -> {
+            try {
+                new ReceiveLocationStore(this).clear();
+                showMessage("Receive folder reset.");
+                render();
+            } catch (Exception e) { showMessage("Could not reset folder: " + e.getMessage()); }
+        }));
+        card(content, storageCard);
+
+        card(content, label("PRIVACY & SECURITY\nFiles stay on your local network. Trusted devices use pinned TLS and encrypted saved credentials. Unknown devices cannot send files until trusted.",
+                13, WHITE, false));
         content.addView(label("Version 0.1.0 • Development build", 12, MUTED, false));
+    }
+
+    private void promptForUsernameIfNeeded() {
+        DeviceProfileStore profile = new DeviceProfileStore(this);
+        if (profile.hasCustomDisplayName()) {
+            if (new TransferPreferences(this).isAutoStartReceiving()) {
+                new android.os.Handler(getMainLooper()).postDelayed(this::startReceiving, 500L);
+            }
+            return;
+        }
+        android.widget.EditText field = new android.widget.EditText(this);
+        field.setSingleLine(true);
+        field.setHint("e.g. Predex");
+        field.setText(profile.getDisplayName().equals(android.os.Build.MODEL) ? "" : profile.getDisplayName());
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Choose your Predrop username")
+                .setMessage("This name is shown to nearby devices.")
+                .setView(field)
+                .setCancelable(false)
+                .setPositiveButton("Continue", (dialog, which) -> {
+                    String name = field.getText().toString().trim();
+                    if (name.isEmpty()) {
+                        showMessage("Please enter a username.");
+                        promptForUsernameIfNeeded();
+                        return;
+                    }
+                    try {
+                        profile.setDisplayName(name);
+                        if (new TransferPreferences(this).isAutoStartReceiving()) startReceiving();
+                        render();
+                    } catch (Exception e) {
+                        showMessage("Could not save username: " + e.getMessage());
+                        promptForUsernameIfNeeded();
+                    }
+                })
+                .show();
     }
 
     private void navigate(String page) {
