@@ -71,9 +71,12 @@ public final class TransferForegroundService extends Service {
             return START_NOT_STICKY;
         }
         startForeground(NOTIFICATION_ID, buildNotification("Predrop is preparing local sharing"));
-        if (intent != null && ACTION_START.equals(intent.getAction())) {
+        if (intent == null || ACTION_START.equals(intent.getAction())) {
             try { startListening(); }
-            catch (Exception e) { notifyError("Could not start Predrop receiving: " + e.getMessage()); }
+            catch (Exception e) {
+                stopListening();
+                notifyError("Could not start Predrop receiving: " + e.getMessage());
+            }
         }
         return START_STICKY;
     }
