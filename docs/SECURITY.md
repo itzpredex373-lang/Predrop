@@ -4,11 +4,11 @@ This is the implementation contract for the Android-first release. A feature is 
 
 ## Security goals
 
-- Only explicitly paired and approved devices can create authenticated sessions.
+- Only devices that complete reciprocal QR pairing and two-sided approval can create authenticated sessions.
 - A device marked Trusted remains saved across app restarts and network/IP changes.
 - Trusted-device reconnection must not require repeating QR pairing, but must perform a fresh cryptographic session handshake.
 - Auto Accept is available only for a device that is currently Trusted. It is off by default and configured per trusted device.
-- Unknown or untrusted devices always require receiver approval.
+- Unknown devices cannot start a transfer session before pairing. Trusted devices require receiver approval unless Auto Accept is explicitly enabled for that device.
 - File data is encrypted in transit, validated, written to temporary storage, and finalized only after integrity checks.
 
 ## Trusted-device lifecycle
@@ -19,7 +19,7 @@ This is the implementation contract for the Android-first release. A feature is 
 4. Android stores the credential encrypted using AES-256-GCM with a non-exportable Android Keystore key. Windows will use Windows Credential Manager/DPAPI.
 5. Reconnection uses the saved peer identity and a fresh challenge-response handshake. The peer secret is never sent over the network.
 6. Each connection gets a new session key/token with limited scope and lifetime. IP address and display name are not identity.
-7. Removing trust deletes the local credential, disables Auto Accept, and invalidates local sessions. When the peer is reachable, a revocation message should also be sent; the remote device must remove its matching trust record.
+7. Removing trust deletes the local credential, disables Auto Accept, closes local sessions, and sends an authenticated remote revocation request when the peer is reachable. Offline peers cannot be updated until a later successful connection.
 8. If local secure storage is invalidated or cannot be decrypted, fail closed and require pairing again. Never silently downgrade to unauthenticated transfer.
 
 ## Auto Accept policy
@@ -85,7 +85,8 @@ Implemented Android source modules include encrypted trusted-device storage, ins
 Important remaining gaps:
 - Source has not yet been built or run on a real Android device. Unit tests have been added but have not been executed.
 - Remote revocation is implemented as an authenticated best-effort request; offline peers cannot be remotely updated until they reconnect.
-- Transfer retry/resume, progress/speed/ETA, SAF receive-folder selection, rate limits, and abandoned-file cleanup remain pending.
+- Transfer retry/resume after connection loss, transfer history, abandoned-file cleanup, and per-peer request rate limiting remain pending.
+- Live progress, speed/ETA, and user-selected SAF receive-folder support have source implementations but have not been runtime-tested.
 - The current implementation has not undergone a dependency audit, static analysis, interoperability testing, or independent security review.
 
 Do not describe Predrop as audited, vulnerability-free, or release-ready until the release gates pass.
