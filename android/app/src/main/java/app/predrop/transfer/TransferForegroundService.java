@@ -78,6 +78,7 @@ public final class TransferForegroundService extends Service {
         super.onCreate();
         createChannel();
         trustedStore = new TrustedDeviceStore(this);
+        transferWorkers.execute(() -> TransferCleanup.run(this, System.currentTimeMillis()));
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
