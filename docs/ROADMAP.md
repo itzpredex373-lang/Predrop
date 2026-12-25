@@ -7,6 +7,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add encrypted Android trusted-device credential storage using Android Keystore AES-GCM.
 - [x] Add persistent random installation identity.
 - [x] Add native Home, Send, Transfers, Devices, and Settings screens.
+- [x] Add a native vector launcher icon and Predrop app label.
 - [x] Add an editable Predrop device display name shared by Settings, reciprocal QR pairing, and local discovery advertisement.
 - [x] Add Android ACTION_SEND and ACTION_SEND_MULTIPLE intake, copying temporary share grants into private storage on a background worker.
 - [x] Add SAF multi-file selection and a persistent send queue.
