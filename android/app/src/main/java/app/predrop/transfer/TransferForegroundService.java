@@ -70,6 +70,7 @@ public final class TransferForegroundService extends Service {
     private final Map<String, PendingApproval> pendingApprovals = new ConcurrentHashMap<>();
     private final Map<String, TransferControl> activeControls = new ConcurrentHashMap<>();
     private final Map<String, String> activePeerIds = new ConcurrentHashMap<>();
+    private final Map<String, String> activeSendJobs = new ConcurrentHashMap<>();
     private final Map<String, TransferProgress> progressTrackers = new ConcurrentHashMap<>();
     private TrustedDeviceStore trustedStore;
     private TrustedPeerServer server;
@@ -177,8 +178,16 @@ public final class TransferForegroundService extends Service {
 
     public String sendFile(String host, int port, String peerId,
                            android.net.Uri source, String fileName) {
-        ensureForegroundForTransfer();
+        if (host == null || peerId == null || source == null || fileName == null
+                || port < 1 || port > 65535) {
+            notifyError("Invalid Predrop send request.");
+            return null;
+        }
         String jobId = UUID.randomUUID().toString();
+        String sendKey = peerId + "\n" + source.toString();
+        String existingJob = activeSendJobs.putIfAbsent(sendKey, jobId);
+        if (existingJob != null) return existingJob;
+        ensureForegroundForTransfer();
         TransferControl control = new TransferControl();
         TransferProgress tracker = new TransferProgress();
         activeControls.put(jobId, control);
@@ -206,6 +215,7 @@ public final class TransferForegroundService extends Service {
             } finally {
                 activeControls.remove(jobId);
                 activePeerIds.remove(jobId);
+                activeSendJobs.remove(sendKey, jobId);
                 progressTrackers.remove(jobId);
                 releaseTransferWakeLockIfIdle();
                 stopForegroundWhenIdle();
@@ -214,6 +224,7 @@ public final class TransferForegroundService extends Service {
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             activeControls.remove(jobId);
             activePeerIds.remove(jobId);
+            activeSendJobs.remove(sendKey, jobId);
             progressTrackers.remove(jobId);
             releaseTransferWakeLockIfIdle();
             stopForegroundWhenIdle();
