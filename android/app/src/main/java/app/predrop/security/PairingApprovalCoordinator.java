@@ -84,8 +84,14 @@ public final class PairingApprovalCoordinator {
                 || state != State.READY_TO_TRUST || consumed) {
             throw new SecurityException("Both devices must approve pairing before trust is saved.");
         }
-        store.saveTrustedDevice(ticket.deviceId, ticket.displayName,
-                ticket.copySecretForPairingProtocol(), ticket.copyCertificatePin());
+        byte[] peerSecret = ticket.copySecretForPairingProtocol();
+        byte[] certificatePin = ticket.copyCertificatePin();
+        try {
+            store.saveTrustedDevice(ticket.deviceId, ticket.displayName, peerSecret, certificatePin);
+        } finally {
+            Arrays.fill(peerSecret, (byte) 0);
+            Arrays.fill(certificatePin, (byte) 0);
+        }
         consumed = true;
         state = State.TRUSTED;
     }
