@@ -61,6 +61,7 @@ public final class TransferForegroundService extends Service {
             3, 3, 0L, TimeUnit.MILLISECONDS,
             new java.util.concurrent.ArrayBlockingQueue<>(16),
             new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
+    private final ExecutorService sendWorkers = Executors.newSingleThreadExecutor();
     private final IncomingTransferRequests requests = new IncomingTransferRequests();
     private final PeerRateLimiter requestRateLimiter = new PeerRateLimiter();
     private final Map<String, PendingApproval> pendingApprovals = new ConcurrentHashMap<>();
@@ -176,7 +177,7 @@ public final class TransferForegroundService extends Service {
         progressTrackers.put(jobId, tracker);
         acquireTransferWakeLock();
         try {
-            transferWorkers.execute(() -> {
+            sendWorkers.execute(() -> {
             try (app.predrop.network.AuthenticatedTlsSession session =
                          new TrustedPeerClient(this, trustedStore).connect(host, port, peerId)) {
                 control.setCancelAction(session::close);
@@ -507,6 +508,7 @@ public final class TransferForegroundService extends Service {
     @Override public void onDestroy() {
         stopListening();
         for (TransferControl control : activeControls.values()) control.cancel();
+        sendWorkers.shutdownNow();
         transferWorkers.shutdownNow();
         synchronized (this) {
             if (transferWakeLock != null) {
