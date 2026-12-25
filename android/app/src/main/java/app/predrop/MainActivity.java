@@ -374,6 +374,16 @@ public class MainActivity extends Activity {
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
+        if (!"Home".equals(currentPage)) {
+            TextView backHome = label("‹ Home", 13, MINT, true);
+            backHome.setPadding(0, dp(8), dp(12), dp(8));
+            backHome.setOnClickListener(v -> {
+                pageHistory.clear();
+                currentPage = "Home";
+                render();
+            });
+            top.addView(backHome);
+        }
         top.addView(label("◈  Predrop", 22, WHITE, true),
                 new LinearLayout.LayoutParams(0, -2, 1));
         top.addView(label("LOCAL • PRIVATE", 10, MINT, true));
