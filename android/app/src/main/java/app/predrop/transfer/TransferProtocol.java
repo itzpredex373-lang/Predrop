@@ -496,8 +496,13 @@ public final class TransferProtocol {
     }
 
     private static void sendDecision(AuthenticatedTlsSession session, boolean accepted) throws Exception {
+        sendDecision(session, accepted, 0L);
+    }
+
+    private static void sendDecision(AuthenticatedTlsSession session, boolean accepted, long offset) throws Exception {
         JSONObject reply = new JSONObject();
         reply.put("type", accepted ? "accept" : "reject");
+        if (accepted) reply.put("offset", Math.max(0L, offset));
         sendControl(session, reply);
     }
 
