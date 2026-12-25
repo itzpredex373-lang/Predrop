@@ -270,6 +270,7 @@ public final class TransferForegroundService extends Service {
             releaseTransferWakeLockIfIdle();
             stopForegroundWhenIdle();
             notifyError("Predrop is busy. Wait for an active transfer to finish.");
+            return null;
         }
         return jobId;
     }
