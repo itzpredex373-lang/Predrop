@@ -38,13 +38,16 @@ public final class FolderArchiveBuilder {
         String folderName = safeSegment(root.getName() == null ? "Folder" : root.getName());
         File output = new File(outputDirectory, UUID.randomUUID() + "_" + folderName + ".zip");
         Set<String> names = new HashSet<>();
+        android.os.StatFs stats = new android.os.StatFs(outputDirectory.getAbsolutePath());
+        long available = Math.max(0L, stats.getAvailableBytes() - 64L * 1024 * 1024);
+        long maxAllowed = Math.min(MAX_TOTAL_BYTES, available);
         long[] totalBytes = {0};
         int[] entries = {0};
         boolean completed = false;
         try (ZipOutputStream zip = new ZipOutputStream(
                 new BufferedOutputStream(new FileOutputStream(output, false)))) {
             zip.setLevel(Deflater.NO_COMPRESSION);
-            walk(context, root, folderName + "/", zip, names, totalBytes, entries, 0);
+            walk(context, root, folderName + "/", zip, names, totalBytes, entries, 0, maxAllowed);
             zip.finish();
             completed = true;
             return output;
@@ -55,7 +58,7 @@ public final class FolderArchiveBuilder {
 
     private static void walk(Context context, DocumentFile directory, String prefix,
                              ZipOutputStream zip, Set<String> names, long[] totalBytes,
-                             int[] entries, int depth) throws IOException {
+                             int[] entries, int depth, long maxAllowed) throws IOException {
         if (depth > MAX_DEPTH) throw new IOException("Folder nesting is too deep.");
         DocumentFile[] children;
         try { children = directory.listFiles(); }
@@ -73,7 +76,7 @@ public final class FolderArchiveBuilder {
                 ZipEntry entry = new ZipEntry(path + "/");
                 zip.putNextEntry(entry);
                 zip.closeEntry();
-                walk(context, child, path + "/", zip, names, totalBytes, entries, depth + 1);
+                walk(context, child, path + "/", zip, names, totalBytes, entries, depth + 1, maxAllowed);
             } else if (child.isFile()) {
                 ZipEntry entry = new ZipEntry(path);
                 if (child.lastModified() > 0) entry.setTime(child.lastModified());
@@ -84,7 +87,7 @@ public final class FolderArchiveBuilder {
                     int count;
                     while ((count = input.read(buffer)) != -1) {
                         if (count == 0) continue;
-                        if (totalBytes[0] > MAX_TOTAL_BYTES - count) {
+                        if (totalBytes[0] > maxAllowed - count) {
                             throw new IOException("Folder archive exceeds the 2 GB limit.");
                         }
                         totalBytes[0] += count;
