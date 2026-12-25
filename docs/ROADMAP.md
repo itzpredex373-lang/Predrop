@@ -32,15 +32,15 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add Android foreground service and persistent transfer notification.
 - [x] Add cooperative pause, resume, and cancel controls.
 - [x] Add authenticated remote trust revocation and close active sessions for the revoked peer.
-- [ ] Add progress, speed, and ETA reporting.
+- [x] Add progress, speed, and ETA reporting.
 - [ ] Add retry and safe resume after a connection drop.
 - [ ] Add transfer history and cleanup for abandoned partial/imported files.
-- [ ] Add user-selected SAF receive-folder support.
+- [x] Add user-selected SAF receive-folder support.
 - [ ] Add request rate limits and stronger concurrent-session/resource limits.
 - [ ] Add archive-specific validation before any future archive extraction feature.
 
 ## Phase 4 — Android completion and release gate
-- [x] Add initial JUnit tests for session proof, key derivation, replay guard, incoming request validation, local address filtering, and safe destination paths.
+- [x] Add initial JUnit tests for session proof, key derivation, replay guard, incoming request validation, local address filtering, safe destination paths, transfer progress, and pause/cancel controls.
 - [ ] Run unit tests and Android static analysis.
 - [ ] Review all third-party dependencies and licenses/security advisories.
 - [ ] Test QR pairing, mismatched codes, rejected approvals, replayed tickets, and expiry on real devices.
