@@ -48,7 +48,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Validate generated ZIP entry paths, case-insensitive duplicates, and file/directory prefix collisions; received ZIP files are never auto-extracted.
 
 ## Phase 4 — Android completion and release gate
-- [x] Add JUnit coverage for session proof, key derivation, replay guard, incoming request validation, local address filtering, safe destination paths, transfer progress, pause/cancel controls, per-peer rate limits, portable ZIP path collisions, and reciprocal pairing-ticket expiry bounds.
+- [x] Add JUnit coverage for session proof, key derivation, replay guard, incoming request validation, local address filtering, safe destination paths, transfer progress, pause/cancel controls, per-peer rate limits, portable ZIP path collisions, reciprocal pairing-ticket expiry bounds, and trusted-only Auto Accept policy gates.
 - [ ] Run unit tests and Android static analysis.
 - [ ] Review all third-party dependencies and licenses/security advisories.
 - [ ] Test QR pairing, mismatched codes, rejected approvals, replayed tickets, and expiry on real devices.
