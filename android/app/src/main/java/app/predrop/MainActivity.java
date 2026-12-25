@@ -704,6 +704,17 @@ public class MainActivity extends Activity {
         content.addView(label("Receive folder: " + receiveFolderName, 13, MUTED, false));
         gap(content, 8);
         content.addView(action("Choose receive folder", false, this::openReceiveFolderPicker), params(-2));
+        gap(content, 8);
+        content.addView(action("Reset receive folder to Predrop Downloads", false, () -> {
+            try {
+                new ReceiveLocationStore(this).clear();
+                Toast.makeText(this, "Receive folder reset to Predrop Downloads.", Toast.LENGTH_LONG).show();
+                render();
+            } catch (Exception e) {
+                showMessage("Could not reset receive folder: " + e.getMessage());
+            }
+        }), params(-2));
+        gap(content, 8);
         content.addView(label("DEVICE NAME", 11, MINT, true));
         gap(content, 8);
         DeviceProfileStore profile = new DeviceProfileStore(this);
