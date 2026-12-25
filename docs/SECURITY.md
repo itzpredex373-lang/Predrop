@@ -1,11 +1,82 @@
-# Predrop Security Notes
+# Predrop Security Architecture
 
-- Never accept an incoming transfer silently from an unknown device.
-- Pairing must require explicit user approval.
-- Use short-lived pairing challenges and scoped session tokens.
-- Keep trusted-device credentials in platform secure storage.
-- Validate file names and destination paths; prevent path traversal.
-- Write incoming data to a temporary location and finalize only after integrity verification.
-- Verify completed files with SHA-256.
-- Bind transfer services to local interfaces only; do not expose them to the public internet.
-- Auto-accept, if enabled, must be limited to explicitly trusted devices and be off by default.
+This is the implementation contract for the Android-first release. A feature is not complete merely because it is described here; it must be implemented and tested on real devices.
+
+## Security goals
+
+- Only explicitly paired and approved devices can create authenticated sessions.
+- A device marked Trusted remains saved across app restarts and network/IP changes.
+- Trusted-device reconnection must not require repeating QR pairing, but must perform a fresh cryptographic session handshake.
+- Auto Accept is available only for a device that is currently Trusted. It is off by default and configured per trusted device.
+- Unknown or untrusted devices always require receiver approval.
+- File data is encrypted in transit, validated, written to temporary storage, and finalized only after integrity checks.
+
+## Trusted-device lifecycle
+
+1. Pairing establishes a cryptographically authenticated peer secret (minimum 256 bits) after explicit approval.
+2. The user must separately choose “Trust this device” before the credential is persisted.
+3. Android stores the credential encrypted using AES-256-GCM with a non-exportable Android Keystore key. Windows will use Windows Credential Manager/DPAPI.
+4. Reconnection uses the saved peer identity and a fresh challenge-response handshake. The peer secret is never sent over the network.
+5. Each connection gets a new session key/token with limited scope and lifetime. IP address and display name are not identity.
+6. Removing trust deletes the local credential, disables Auto Accept, and invalidates local sessions. When the peer is reachable, a revocation message should also be sent; the remote device must remove its matching trust record.
+7. If local secure storage is invalidated or cannot be decrypted, fail closed and require pairing again. Never silently downgrade to unauthenticated transfer.
+
+## Auto Accept policy
+
+- Default: OFF.
+- UI/API must not offer an enabled state for an unknown or untrusted device.
+- Enabling is a per-device action after the device is trusted.
+- Every incoming request must authenticate the peer before the Auto Accept policy is consulted.
+- Auto Accept must still enforce file-size limits, storage limits, path validation, rate limits, and safe handling. It does not mean accepting arbitrary paths or bypassing validation.
+- Removing trust, credential failure, or device reset immediately disables Auto Accept.
+
+## Transfer performance policy
+
+- Perform device authentication at connection/session setup, not for every data chunk.
+- Reuse a live authenticated TLS connection for a transfer session.
+- Use TLS 1.2+ (TLS 1.3 where supported) with certificate/public-key identity pinning established during pairing. Never disable certificate validation to make local TLS work.
+- Stream data with bounded buffers and adaptive chunk sizes. Avoid loading whole files into memory.
+- Hash while streaming where practical; compare the final SHA-256 before atomically moving the temporary file into the destination.
+- Do not recompress already-compressed formats by default.
+- Benchmark encryption, hashing, storage, and network separately. Do not claim a speed target until tested on representative devices.
+
+## Network boundaries
+
+- Bind listeners only to intended local network interfaces.
+- Do not expose a public-internet listener or ask users to open router ports.
+- Treat every LAN peer as untrusted until authenticated.
+- Use explicit firewall/network permissions and close listeners when not receiving.
+- Android manifest must not enable cleartext traffic. Local transfer must use authenticated TLS.
+
+## File and resource safety
+
+- Canonicalize and validate every destination path; reject traversal, absolute paths, reserved names, and symlink escapes.
+- Use platform file pickers/SAF and user-selected destinations.
+- Write to an app-controlled temporary file, enforce quotas and free-space checks, verify size and SHA-256, then atomically finalize where supported.
+- Validate archive entry paths before any extraction. Do not auto-extract received archives.
+- Apply request rate limits, maximum concurrent transfers, file-size limits, and bounded memory buffers.
+- Never log file contents, secrets, pairing codes, session tokens, or private paths.
+
+## Android implementation notes
+
+- Trusted-device data uses the Android TrustedDeviceStore and Android Keystore AES-GCM.
+- allowBackup=false prevents trusted credentials from being copied through Android backup.
+- Cleartext network traffic is disabled in the manifest.
+- Secret bytes returned for a handshake must be cleared by the caller as soon as practical.
+- Android Keystore key loss/invalidation must fail closed and require re-pairing.
+
+## Release security gates
+
+- Pairing approval and trust are separate user actions.
+- Unknown device cannot enable Auto Accept.
+- Trusted reconnect succeeds without QR pairing and rejects wrong secrets/replayed challenges.
+- Revoking trust disables Auto Accept and rejects subsequent sessions.
+- TLS certificate validation and peer identity pinning are enforced.
+- Tampered, truncated, oversized, traversal-path, and malformed archive inputs are rejected safely.
+- SHA-256 mismatch never finalizes the file.
+- Rate-limit, storage-quota, and concurrent-session tests pass.
+- Static analysis, dependency vulnerability review, and real-device security tests pass.
+
+## Current implementation status
+
+The Android encrypted local trusted-device credential store has been added. Pairing, authenticated reconnection, TLS transport, remote revocation, transfer engine, and security tests are still pending. This is not yet a complete or audited security system.
