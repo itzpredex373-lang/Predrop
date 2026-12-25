@@ -214,8 +214,10 @@ public final class TransferForegroundService extends Service {
         }
         String jobId = UUID.randomUUID().toString();
         String sendKey = peerId + "\n" + source.toString();
-        String existingJob = activeSendJobs.putIfAbsent(sendKey, jobId);
+        // sendFile is synchronized, so the get/put pair is atomic for all enqueue callers.
+        String existingJob = activeSendJobs.get(sendKey);
         if (existingJob != null) return existingJob;
+        activeSendJobs.put(sendKey, jobId);
         try {
             ensureForegroundForTransfer();
         } catch (RuntimeException startFailure) {
