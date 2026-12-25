@@ -31,6 +31,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add trusted-only Auto Accept policy, off by default.
 - [x] Add SHA-256 verification before final file finalization.
 - [x] Add path traversal checks, temporary sibling files, file-size and free-space quotas.
+- [x] Reject Windows reserved device names, including CONIN$/CONOUT$ and superscript COM/LPT aliases, for cross-platform-safe filenames.
 - [x] Add Android foreground service and persistent transfer notification.
 - [x] Add cooperative pause, resume, and cancel controls.
 - [x] Add authenticated remote trust revocation and close active sessions for the revoked peer.
@@ -41,6 +42,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add cleanup for stale temporary partials and unqueued private share imports.
 - [x] Add user-selected SAF receive-folder support.
 - [x] Add bounded worker queues and global/per-peer concurrent-session limits.
+- [x] Close newly authenticated sockets when the receive-worker queue is saturated; queued outgoing jobs check cancellation before connecting.
 - [x] Add bounded per-peer incoming transfer request rate limits.
 - [ ] Add archive-specific validation before any future archive extraction feature.
 
