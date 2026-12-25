@@ -7,11 +7,11 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Add encrypted Android trusted-device credential storage.
 - [x] Add HMAC-SHA-256 session proof and HKDF-SHA-256 session-key derivation primitives.
 - [x] Disable Android cleartext network traffic.
-- [ ] Replace the starter screen with the complete Android navigation and screens.
-- [ ] Add installation identity and secure pairing flow.
+- [x] Add initial Android navigation and Home, Send, Transfers, Devices, and Settings screens (feature wiring still in progress).
+- [x] Add persistent random installation identity.\n- [x] Add expiring QR pairing-ticket payload and human confirmation-code primitives (QR scanning/display and mutual approval flow still pending).
 
 ## Phase 2 — Android local transfer engine
-- [ ] Discover Predrop peers on the local network.
+- [x] Add Android NSD discovery for Predrop service advertisements and connect it to the nearby-device UI (advertising server and pairing action still pending).
 - [ ] Pair with short-lived QR challenge or manual IP rendezvous.
 - [ ] Implement authenticated TLS transport and peer identity pinning.
 - [ ] Stream files with bounded buffers, adaptive chunks, and progress.
@@ -20,9 +20,9 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [ ] Add pause/cancel, retry, and safe resume.
 
 ## Phase 3 — Complete Android app
-- [ ] Nearby devices, Send, Receive, Transfers, Devices, and Settings screens.
-- [ ] Android ACTION_SEND and ACTION_SEND_MULTIPLE support.
-- [ ] Android SAF file and folder selection.
+- [ ] Complete Nearby devices, Send, Receive, Transfers, Devices, and Settings screens (initial navigation/screens exist; Receive and operational workflows remain pending).
+- [x] Add Android ACTION_SEND and ACTION_SEND_MULTIPLE intake.
+- [x] Add Android SAF multi-file selection and persistent pending-file queue (folder selection remains pending).
 - [ ] Foreground transfer service and persistent notification.
 - [ ] Trusted-device list, remembered reconnection, per-device Auto Accept.
 - [ ] Unknown devices always require explicit Accept/Reject.
