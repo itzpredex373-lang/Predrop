@@ -26,10 +26,15 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
     private final DataInputStream input;
     private final DataOutputStream output;
     private final byte[] sessionKey;
+    private final String localDeviceId;
+    private final String peerDeviceId;
     private boolean closed;
 
-    private AuthenticatedTlsSession(SSLSocket socket, byte[] key) throws IOException {
+    private AuthenticatedTlsSession(SSLSocket socket, byte[] key,
+                                    String localDeviceId, String peerDeviceId) throws IOException {
         this.socket = socket;
+        this.localDeviceId = localDeviceId;
+        this.peerDeviceId = peerDeviceId;
         this.input = new DataInputStream(socket.getInputStream());
         this.output = new DataOutputStream(socket.getOutputStream());
         this.sessionKey = key.clone();
@@ -70,7 +75,7 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         byte[] key = SessionCrypto.deriveSessionKey(peerSecret, localId, serverId,
                 clientNonce, serverNonce);
         socket.setSoTimeout(0);
-        return new AuthenticatedTlsSession(socket, key);
+        return new AuthenticatedTlsSession(socket, key, localId, expectedPeerId);
     }
 
     public static AuthenticatedTlsSession asServer(
@@ -108,7 +113,7 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         byte[] key = SessionCrypto.deriveSessionKey(peerSecret, clientId, localId,
                 clientNonce, serverNonce);
         socket.setSoTimeout(0);
-        return new AuthenticatedTlsSession(socket, key);
+        return new AuthenticatedTlsSession(socket, key, localId, expectedPeerId);
     }
 
     /** Send one bounded data chunk. Higher-level protocol must define file metadata and ordering. */
@@ -132,6 +137,9 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         input.readFully(chunk);
         return chunk;
     }
+
+    public String getLocalDeviceId() { return localDeviceId; }
+    public String getPeerDeviceId() { return peerDeviceId; }
 
     public byte[] copySessionKey() {
         if (closed) throw new IllegalStateException("Session is closed.");
