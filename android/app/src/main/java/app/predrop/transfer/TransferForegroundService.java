@@ -558,10 +558,15 @@ public final class TransferForegroundService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID, "Predrop transfers", NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Shows the status of ongoing Predrop file transfers.");
+            channel.setDescription("Silent background service required while Predrop is ready to receive files.");
+            channel.setSound(null, null);
+            channel.enableVibration(false);
+            channel.enableLights(false);
+            channel.setShowBadge(false);
             NotificationChannel requestsChannel = new NotificationChannel(
                     REQUEST_CHANNEL_ID, "Incoming file requests", NotificationManager.IMPORTANCE_HIGH);
-            requestsChannel.setDescription("Accept or reject incoming Predrop file transfers.");
+            requestsChannel.setDescription("Alerts only when a file arrives and needs your approval.");
+            requestsChannel.setShowBadge(false);
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) {
                 manager.createNotificationChannel(channel);
@@ -575,6 +580,8 @@ public final class TransferForegroundService extends Service {
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
         return builder.setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setSilent(true)
+                .setOnlyAlertOnce(true)
                 .setContentTitle("Predrop")
                 .setContentText(message)
                 .setOngoing(true)
