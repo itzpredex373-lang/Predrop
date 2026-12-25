@@ -15,7 +15,24 @@ public final class IncomingRequestPolicy {
             boolean destinationAvailable,
             boolean pathValidated,
             boolean integrityCheckRequired) {
+        boolean trusted = store != null && store.isTrusted(authenticatedDeviceId);
+        boolean autoAccept = trusted && store.isAutoAcceptEnabled(authenticatedDeviceId);
+        return evaluate(authenticatedDeviceId, authenticatedSession, trusted, autoAccept,
+                fileSize, remainingQuota, destinationAvailable, pathValidated,
+                integrityCheckRequired);
+    }
 
+    /** Pure policy decision used by tests and by the trusted-store adapter above. */
+    public static Decision evaluate(
+            String authenticatedDeviceId,
+            boolean authenticatedSession,
+            boolean trustedDevice,
+            boolean autoAcceptEnabled,
+            long fileSize,
+            long remainingQuota,
+            boolean destinationAvailable,
+            boolean pathValidated,
+            boolean integrityCheckRequired) {
         if (!authenticatedSession || authenticatedDeviceId == null
                 || authenticatedDeviceId.trim().isEmpty()) {
             return Decision.REJECT;
@@ -24,12 +41,9 @@ public final class IncomingRequestPolicy {
                 || !destinationAvailable || !pathValidated || !integrityCheckRequired) {
             return Decision.REJECT;
         }
-        if (store == null || !store.isTrusted(authenticatedDeviceId)) {
-            return Decision.REQUIRE_USER_APPROVAL;
-        }
-        if (store.isAutoAcceptEnabled(authenticatedDeviceId)) {
-            return Decision.AUTO_ACCEPT_ELIGIBLE;
-        }
-        return Decision.REQUIRE_USER_APPROVAL;
+        if (!trustedDevice) return Decision.REQUIRE_USER_APPROVAL;
+        return autoAcceptEnabled
+                ? Decision.AUTO_ACCEPT_ELIGIBLE
+                : Decision.REQUIRE_USER_APPROVAL;
     }
 }
