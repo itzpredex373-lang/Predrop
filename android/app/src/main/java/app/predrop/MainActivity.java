@@ -21,6 +21,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import app.predrop.network.DeviceDiscovery;
+import app.predrop.pairing.PairingActivity;
 import app.predrop.security.TrustedDeviceStore;
 import app.predrop.transfer.PendingFileQueue;
 import app.predrop.transfer.TransferForegroundService;
@@ -319,7 +320,10 @@ public class MainActivity extends Activity {
 
     private void renderDevices() {
         heading("Your devices", "Predrop devices discovered on your local network.");
-        content.addView(action("Start receiving", true, this::startReceiving), params(-2));
+        content.addView(action("Pair a new device", true,
+                () -> startActivity(new Intent(this, PairingActivity.class))), params(-2));
+        gap(content, 8);
+        content.addView(action("Start receiving", false, this::startReceiving), params(-2));
         gap(content, 8);
         content.addView(action("Refresh nearby devices", false, this::startDiscovery), params(-2));
         gap(content, 12);
