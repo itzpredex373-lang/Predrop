@@ -110,7 +110,9 @@ public final class PinnedTls {
                     .createSocket(raw, host, port, true);
             socket.setEnabledProtocols(supportedProtocols(socket.getSupportedProtocols()));
             socket.setUseClientMode(true);
+            socket.setSoTimeout(10_000);
             socket.startHandshake();
+            socket.setSoTimeout(0);
             return socket;
         } catch (Exception e) {
             try { raw.close(); } catch (Exception ignored) { }
