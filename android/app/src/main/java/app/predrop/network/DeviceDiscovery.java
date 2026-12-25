@@ -3,6 +3,7 @@ package app.predrop.network;
 import android.content.Context;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -34,6 +35,7 @@ public final class DeviceDiscovery {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Peer> peers = new ArrayList<>();
     private NsdManager.DiscoveryListener discovery;
+    private WifiManager.MulticastLock multicastLock;
     private boolean running;
 
     public DeviceDiscovery(Context context) {
@@ -45,6 +47,16 @@ public final class DeviceDiscovery {
         if (nsd == null) { listener.onError("Android network service discovery is unavailable."); return; }
         running = true;
         peers.clear();
+        WifiManager wifi = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (wifi != null) {
+            try {
+                multicastLock = wifi.createMulticastLock("PredropDiscovery");
+                multicastLock.setReferenceCounted(false);
+                multicastLock.acquire();
+            } catch (RuntimeException e) {
+                multicastLock = null;
+            }
+        }
         discovery = new NsdManager.DiscoveryListener() {
             @Override public void onDiscoveryStarted(String type) { }
             @Override public void onServiceFound(NsdServiceInfo service) {
@@ -94,6 +106,10 @@ public final class DeviceDiscovery {
             try { nsd.stopServiceDiscovery(discovery); } catch (RuntimeException ignored) { }
         }
         discovery = null;
+        if (multicastLock != null) {
+            try { if (multicastLock.isHeld()) multicastLock.release(); } catch (RuntimeException ignored) { }
+            multicastLock = null;
+        }
     }
 
     public synchronized List<Peer> snapshot() { return Collections.unmodifiableList(new ArrayList<>(peers)); }
