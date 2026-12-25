@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
     private ScrollView mainScroll;
     private TransferForegroundService transferService;
     private boolean serviceBound;
+    private android.widget.EditText manualPeerIpField;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
