@@ -635,10 +635,16 @@ public class MainActivity extends Activity {
             showMessage("Receiving service connection is not ready. Try again.");
             return;
         }
+        int accepted = 0;
         for (Uri uri : new ArrayList<>(queuedUris)) {
-            transferService.sendFile(host, port, peerId, uri, displayName(uri));
+            if (transferService.sendFile(host, port, peerId, uri, displayName(uri)) != null) accepted++;
         }
-        Toast.makeText(this, "Queued files for secure local transfer.", Toast.LENGTH_LONG).show();
+        if (accepted == 0) {
+            showMessage("Predrop could not queue these files. Check the transfer service and try again.");
+        } else {
+            Toast.makeText(this, "Queued " + accepted + " file(s) for secure local transfer.",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private void sendQueuedFiles(DeviceDiscovery.Peer peer) {
@@ -654,10 +660,15 @@ public class MainActivity extends Activity {
             showMessage("Pair and trust this device before sending.");
             return;
         }
+        int accepted = 0;
         for (Uri uri : new ArrayList<>(queuedUris)) {
-            transferService.sendFile(peer.host, peer.port, peer.deviceId, uri, displayName(uri));
+            if (transferService.sendFile(peer.host, peer.port, peer.deviceId, uri, displayName(uri)) != null) accepted++;
         }
-        Toast.makeText(this, "Queued " + queuedUris.size() + " file(s) for sending.", Toast.LENGTH_SHORT).show();
+        if (accepted == 0) {
+            showMessage("Predrop could not queue these files. Check the transfer service and try again.");
+        } else {
+            Toast.makeText(this, "Queued " + accepted + " file(s) for sending.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void confirmRemoveTrust(String deviceId) {
