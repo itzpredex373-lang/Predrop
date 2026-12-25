@@ -48,7 +48,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [ ] Add archive-specific validation before any future archive extraction feature.
 
 ## Phase 4 — Android completion and release gate
-- [x] Add initial JUnit tests for session proof, key derivation, replay guard, incoming request validation, local address filtering, safe destination paths, transfer progress, pause/cancel controls, and per-peer rate limits.
+- [x] Add JUnit coverage for session proof, key derivation, replay guard, incoming request validation, local address filtering, safe destination paths, transfer progress, pause/cancel controls, and per-peer rate limits; expand cancellation-action, partial-file naming, progress-regression, and rate-window boundary cases.
 - [ ] Run unit tests and Android static analysis.
 - [ ] Review all third-party dependencies and licenses/security advisories.
 - [ ] Test QR pairing, mismatched codes, rejected approvals, replayed tickets, and expiry on real devices.
@@ -72,4 +72,4 @@ Android is the first delivery target. Do not build an APK until the complete And
 Do not mark the MVP complete until Android-to-Windows and Windows-to-Android transfers pass real-device tests on reachable Wi-Fi/hotspot networks. Security and performance claims must be backed by tests, not assumptions.
 
 ## Current status
-The Android implementation is in progress. Source modules have been committed, but they have not yet been built or run on a device. The checked boxes above indicate code has been added, not that runtime verification has passed. No APK or Windows EXE has been built.
+The Android implementation is in progress. Additional JUnit cases have been committed, but they have not yet been executed. Source modules have not yet been built or run on a device. Checked boxes indicate code or test coverage has been added, not that runtime verification has passed. No APK or Windows EXE has been built.
