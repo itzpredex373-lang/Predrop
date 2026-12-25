@@ -164,7 +164,9 @@ public final class TransferForegroundService extends Service {
                 }
             }
             @Override public void onRejectedConnection(String reason) {
-                notifyError("A local connection was rejected: " + reason);
+                // Unauthenticated LAN probes and stale discovery attempts are expected noise.
+                // Do not turn each rejected socket into a toast/notification for the user.
+                android.util.Log.d("Predrop", "Ignored unauthenticated local connection: " + reason);
             }
             @Override public void onServerError(String reason) { notifyError(reason); }
         });
