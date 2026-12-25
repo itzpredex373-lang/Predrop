@@ -84,8 +84,13 @@ public final class TransferForegroundService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             stopListening();
-            stopForeground(true);
-            stopSelf(startId);
+            stopWhenIdle = true;
+            if (activeControls.isEmpty()) {
+                stopForeground(true);
+                stopSelf(startId);
+            } else {
+                updateNotification("Receiving stopped • finishing active transfers");
+            }
             return START_NOT_STICKY;
         }
         startForeground(NOTIFICATION_ID, buildNotification("Predrop is preparing local sharing"));
@@ -112,6 +117,7 @@ public final class TransferForegroundService extends Service {
     public boolean isListening() { return listening; }
 
     public synchronized void startListening() throws Exception {
+        stopWhenIdle = false;
         if (listening) return;
         server = new TrustedPeerServer(this, trustedStore);
         server.start(TrustedPeerServer.DEFAULT_PORT, new TrustedPeerServer.Listener() {
@@ -171,6 +177,7 @@ public final class TransferForegroundService extends Service {
                 activePeerIds.remove(jobId);
                 progressTrackers.remove(jobId);
                 releaseTransferWakeLockIfIdle();
+                stopForegroundWhenIdle();
             }
             });
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
@@ -178,6 +185,7 @@ public final class TransferForegroundService extends Service {
             activePeerIds.remove(jobId);
             progressTrackers.remove(jobId);
             releaseTransferWakeLockIfIdle();
+            stopForegroundWhenIdle();
             notifyError("Predrop is busy. Wait for an active transfer to finish.");
         }
         return jobId;
@@ -305,6 +313,14 @@ public final class TransferForegroundService extends Service {
             activePeerIds.remove(jobId);
             progressTrackers.remove(jobId);
             releaseTransferWakeLockIfIdle();
+            stopForegroundWhenIdle();
+        }
+    }
+
+    private void stopForegroundWhenIdle() {
+        if (stopWhenIdle && activeControls.isEmpty()) {
+            stopForeground(true);
+            stopSelf();
         }
     }
 
