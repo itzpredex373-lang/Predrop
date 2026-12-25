@@ -307,6 +307,11 @@ public final class TransferProtocol {
                 temporary.delete();
                 throw new IOException("File size or SHA-256 verification failed.");
             }
+            if (new TransferHistoryStore(context).hasReceivedHash(actualHash)) {
+                keepPartial = false;
+                temporary.delete();
+                throw new IOException("This file was already received by Predrop (matching SHA-256).");
+            }
             if (finalFile.exists()) throw new IOException("Destination file already exists.");
             if (!finalFile.createNewFile()) throw new IOException("Could not reserve destination file.");
             if (!temporary.renameTo(finalFile)) {
@@ -488,6 +493,11 @@ public final class TransferProtocol {
                 keepPartial = false;
                 temp.delete();
                 throw new IOException("File size or SHA-256 verification failed.");
+            }
+            if (new TransferHistoryStore(context).hasReceivedHash(actualHash)) {
+                keepPartial = false;
+                temp.delete();
+                throw new IOException("This file was already received by Predrop (matching SHA-256).");
             }
             if (root.findFile(name) != null) {
                 keepPartial = false;
