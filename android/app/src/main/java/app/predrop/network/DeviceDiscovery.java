@@ -24,8 +24,9 @@ public final class DeviceDiscovery {
         public final String name;
         public final String host;
         public final int port;
-        Peer(String name, String host, int port) {
-            this.name = name; this.host = host; this.port = port;
+        public final String deviceId;
+        Peer(String name, String host, int port, String deviceId) {
+            this.name = name; this.host = host; this.port = port; this.deviceId = deviceId;
         }
     }
 
@@ -54,7 +55,11 @@ public final class DeviceDiscovery {
                     }
                     @Override public void onServiceResolved(NsdServiceInfo info) {
                         if (info.getHost() == null || info.getPort() <= 0) return;
-                        Peer peer = new Peer(info.getServiceName(), info.getHost().getHostAddress(), info.getPort());
+                        byte[] rawId = info.getAttributes().get("deviceId");
+                        if (rawId == null) return;
+                        String deviceId = new String(rawId, java.nio.charset.StandardCharsets.UTF_8);
+                        if (!deviceId.matches("[A-Za-z0-9._:-]{1,128}")) return;
+                        Peer peer = new Peer(info.getServiceName(), info.getHost().getHostAddress(), info.getPort(), deviceId);
                         synchronized (DeviceDiscovery.this) {
                             boolean duplicate = false;
                             for (Peer p : peers) if (p.name.equals(peer.name) && p.host.equals(peer.host)) duplicate = true;
