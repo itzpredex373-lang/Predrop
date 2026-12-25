@@ -2,7 +2,6 @@ package app.predrop.network;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
-import java.io.EOFException;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.security.GeneralSecurityException;
@@ -21,7 +20,6 @@ import app.predrop.security.SessionCrypto;
 public final class AuthenticatedTlsSession implements AutoCloseable {
     private static final int MAGIC = 0x50524431; // PRD1
     private static final int MAX_ID_BYTES = 128;
-    private static final int MAX_CHUNK_BYTES = 64 * 1024;
     private static final int DEFAULT_READ_TIMEOUT_MS = 120_000;
     private final SSLSocket socket;
     private final DataInputStream input;
