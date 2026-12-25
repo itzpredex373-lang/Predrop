@@ -45,10 +45,10 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Prevent duplicate queued sends to the same peer, release reservations on service-start failure, and refresh the persisted send queue when the Android UI returns from the background.
 - [x] Close newly authenticated sockets when the receive-worker queue is saturated; queued outgoing jobs check cancellation before connecting.
 - [x] Add bounded per-peer incoming transfer request rate limits.
-- [ ] Add archive-specific validation before any future archive extraction feature.
+- [x] Validate generated ZIP entry paths, case-insensitive duplicates, and file/directory prefix collisions; received ZIP files are never auto-extracted.
 
 ## Phase 4 — Android completion and release gate
-- [x] Add JUnit coverage for session proof, key derivation, replay guard, incoming request validation, local address filtering, safe destination paths, transfer progress, pause/cancel controls, and per-peer rate limits; expand cancellation-action, partial-file naming, progress-regression, and rate-window boundary cases.
+- [x] Add JUnit coverage for session proof, key derivation, replay guard, incoming request validation, local address filtering, safe destination paths, transfer progress, pause/cancel controls, per-peer rate limits, and portable ZIP path collisions.
 - [ ] Run unit tests and Android static analysis.
 - [ ] Review all third-party dependencies and licenses/security advisories.
 - [ ] Test QR pairing, mismatched codes, rejected approvals, replayed tickets, and expiry on real devices.
@@ -72,4 +72,4 @@ Android is the first delivery target. Do not build an APK until the complete And
 Do not mark the MVP complete until Android-to-Windows and Windows-to-Android transfers pass real-device tests on reachable Wi-Fi/hotspot networks. Security and performance claims must be backed by tests, not assumptions.
 
 ## Current status
-The Android implementation is in progress. Additional JUnit cases have been committed, but they have not yet been executed. Source modules have not yet been built or run on a device. Checked boxes indicate code or test coverage has been added, not that runtime verification has passed. No APK or Windows EXE has been built.
+The Android implementation is in progress. Additional JUnit cases and ZIP path collision validation have been committed, but tests have not yet been executed. Source modules have not yet been built or run on a device. Checked boxes indicate code or test coverage has been added, not that runtime verification has passed. No APK or Windows EXE has been built.
