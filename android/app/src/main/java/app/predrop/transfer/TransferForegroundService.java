@@ -205,15 +205,24 @@ public final class TransferForegroundService extends Service {
         activeControls.put(jobId, control);
         activePeerIds.put(jobId, peer.deviceId);
         try (app.predrop.network.AuthenticatedTlsSession active = session) {
-            File downloads = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-            if (downloads == null) downloads = new File(getFilesDir(), "received");
-            if (!downloads.exists() && !downloads.mkdirs()) throw new IllegalStateException("Cannot create receive folder.");
-            StatFs stats = new StatFs(downloads.getAbsolutePath());
-            long free = stats.getAvailableBytes();
-            long quota = Math.max(0L, Math.min(2L * 1024 * 1024 * 1024, free - 64L * 1024 * 1024));
-            TransferProtocol.Result result = TransferProtocol.receiveOne(
-                    this, active, downloads, trustedStore, requests,
-                    request -> awaitUserApproval(request), quota, control);
+            android.net.Uri selectedTree = new ReceiveLocationStore(this).getTreeUri();
+            TransferProtocol.Result result;
+            if (selectedTree != null) {
+                long quota = 2L * 1024 * 1024 * 1024;
+                result = TransferProtocol.receiveOneToTree(
+                        this, active, selectedTree, trustedStore, requests,
+                        request -> awaitUserApproval(request), quota, control);
+            } else {
+                File downloads = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (downloads == null) downloads = new File(getFilesDir(), "received");
+                if (!downloads.exists() && !downloads.mkdirs()) throw new IllegalStateException("Cannot create receive folder.");
+                StatFs stats = new StatFs(downloads.getAbsolutePath());
+                long free = stats.getAvailableBytes();
+                long quota = Math.max(0L, Math.min(2L * 1024 * 1024 * 1024, free - 64L * 1024 * 1024));
+                result = TransferProtocol.receiveOne(
+                        this, active, downloads, trustedStore, requests,
+                        request -> awaitUserApproval(request), quota, control);
+            }
             ServiceListener callback = listener;
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
         } catch (TransferProtocol.RemoteRevocationException e) {
