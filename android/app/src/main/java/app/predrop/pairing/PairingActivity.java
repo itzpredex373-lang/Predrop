@@ -66,7 +66,7 @@ public final class PairingActivity extends Activity {
         scroll.setBackgroundColor(Color.rgb(11, 18, 32));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24, 24, 24, 28);
+        root.setPadding(dp(20), dp(22), dp(20), dp(26));
         if (android.os.Build.VERSION.SDK_INT >= 35) {
             root.setOnApplyWindowInsetsListener((view, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
@@ -77,25 +77,32 @@ public final class PairingActivity extends Activity {
         scroll.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("Pair a device");
+        title.setText("Connect a device");
         title.setTextSize(30);
         title.setTextColor(Color.WHITE);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         root.addView(title);
 
         status = new TextView(this);
-        status.setText("One scan per device. Create a QR here, scan it on the other device, then scan its QR back.");
+        status.setText("Pair securely over your local Wi-Fi. Each device scans the other's QR once; no numeric code needs to be entered.");
         status.setTextColor(Color.LTGRAY);
         status.setTextSize(14);
+        status.setPadding(dp(15), dp(13), dp(15), dp(13));
+        GradientDrawable statusCard = new GradientDrawable();
+        statusCard.setColor(Color.rgb(20, 32, 50));
+        statusCard.setCornerRadius(dp(18));
+        statusCard.setStroke(dp(1), Color.argb(28, 190, 220, 230));
+        status.setBackground(statusCard);
         root.addView(status);
         localAddressLabel = new TextView(this);
         localAddressLabel.setTextColor(Color.rgb(116, 224, 189));
         localAddressLabel.setTextSize(13);
+        localAddressLabel.setPadding(dp(4), dp(12), dp(4), dp(8));
         root.addView(localAddressLabel);
 
-        createButton = button("Create my pairing QR", () -> createInitialTicket());
+        createButton = button("Create my QR code", () -> createInitialTicket());
         root.addView(createButton);
-        scanButton = button("Scan partner QR", () -> startActivityForResult(
+        scanButton = button("Scan the other device's QR", () -> startActivityForResult(
                 new Intent(this, QrScanActivity.class), SCAN_QR));
         root.addView(scanButton);
 
@@ -317,9 +324,9 @@ public final class PairingActivity extends Activity {
     private void confirmAddTrustedDevice() {
         if (!authenticated || session == null || coordinator == null) return;
         new android.app.AlertDialog.Builder(this)
-                .setTitle("Add trusted device?")
+                .setTitle("Are you sure?")
                 .setMessage("Add @" + (peerTicket == null ? "Predrop device" : peerTicket.displayName)
-                        + " to your trusted devices?")
+                        + " to your trusted devices? You can reconnect later without scanning again.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Yes, add device", (dialog, which) -> approveAndTrust())
                 .show();
@@ -383,9 +390,8 @@ public final class PairingActivity extends Activity {
     }
 
     private void showLocalAddresses() {
-        localAddressLabel.setText("Your Predrop username: @"
-                + new DeviceProfileStore(this).getDisplayName()
-                + "\nKeep this screen open while the other device finds you.");
+        localAddressLabel.setText("PAIRING AS  @" + new DeviceProfileStore(this).getDisplayName()
+                + "\nBoth devices must stay awake and connected to the same Wi-Fi or hotspot during pairing.");
     }
 
     private InetAddress firstLocalAddress() throws Exception {
