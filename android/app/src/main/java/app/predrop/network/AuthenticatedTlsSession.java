@@ -51,42 +51,52 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         socket.setSoTimeout(10_000);
         DataInputStream in = new DataInputStream(socket.getInputStream());
         DataOutputStream out = new DataOutputStream(socket.getOutputStream());
-
         byte[] clientNonce = nonce();
-        out.writeInt(MAGIC);
-        writeString(out, localId);
-        out.write(clientNonce);
-        out.flush();
-
-        if (in.readInt() != MAGIC) throw new IOException("Invalid Predrop handshake.");
-        String serverId = readString(in);
-        if (!expectedPeerId.equals(serverId)) throw new SecurityException("Peer installation identity mismatch.");
-        byte[] serverNonce = new byte[32];
-        in.readFully(serverNonce);
-        byte[] serverProof = new byte[32];
-        in.readFully(serverProof);
-        if (!replayGuard.accept(serverId, serverNonce, android.os.SystemClock.elapsedRealtime())) {
-            throw new SecurityException("Replayed server handshake nonce.");
-        }
-        if (!SessionCrypto.verifyProof(peerSecret, localId, serverId,
-                clientNonce, serverNonce, "server", serverProof)) {
-            throw new SecurityException("Server authentication failed.");
-        }
-        byte[] clientProof = SessionCrypto.createProof(peerSecret, localId, serverId,
-                clientNonce, serverNonce, "client");
-        out.write(clientProof);
-        out.flush();
-        byte[] key = SessionCrypto.deriveSessionKey(peerSecret, localId, serverId,
-                clientNonce, serverNonce);
-        socket.setSoTimeout(0);
+        byte[] serverNonce = null;
+        byte[] serverProof = null;
+        byte[] clientProof = null;
+        byte[] key = null;
+        boolean success = false;
         try {
-            return new AuthenticatedTlsSession(socket, key, localId, expectedPeerId);
+            out.writeInt(MAGIC);
+            writeString(out, localId);
+            out.write(clientNonce);
+            out.flush();
+
+            if (in.readInt() != MAGIC) throw new IOException("Invalid Predrop handshake.");
+            String serverId = readString(in);
+            if (!expectedPeerId.equals(serverId)) {
+                throw new SecurityException("Peer installation identity mismatch.");
+            }
+            serverNonce = new byte[32];
+            in.readFully(serverNonce);
+            serverProof = new byte[32];
+            in.readFully(serverProof);
+            if (!replayGuard.accept(serverId, serverNonce,
+                    android.os.SystemClock.elapsedRealtime())) {
+                throw new SecurityException("Replayed server handshake nonce.");
+            }
+            if (!SessionCrypto.verifyProof(peerSecret, localId, serverId,
+                    clientNonce, serverNonce, "server", serverProof)) {
+                throw new SecurityException("Server authentication failed.");
+            }
+            clientProof = SessionCrypto.createProof(peerSecret, localId, serverId,
+                    clientNonce, serverNonce, "client");
+            out.write(clientProof);
+            out.flush();
+            key = SessionCrypto.deriveSessionKey(peerSecret, localId, serverId,
+                    clientNonce, serverNonce);
+            AuthenticatedTlsSession session =
+                    new AuthenticatedTlsSession(socket, key, localId, expectedPeerId);
+            success = true;
+            return session;
         } finally {
-            Arrays.fill(key, (byte) 0);
             Arrays.fill(clientNonce, (byte) 0);
-            Arrays.fill(serverNonce, (byte) 0);
-            Arrays.fill(serverProof, (byte) 0);
-            Arrays.fill(clientProof, (byte) 0);
+            if (serverNonce != null) Arrays.fill(serverNonce, (byte) 0);
+            if (serverProof != null) Arrays.fill(serverProof, (byte) 0);
+            if (clientProof != null) Arrays.fill(clientProof, (byte) 0);
+            if (key != null) Arrays.fill(key, (byte) 0);
+            if (!success) try { socket.close(); } catch (IOException ignored) { }
         }
     }
 
@@ -97,42 +107,53 @@ public final class AuthenticatedTlsSession implements AutoCloseable {
         socket.setSoTimeout(10_000);
         DataInputStream in = new DataInputStream(socket.getInputStream());
         DataOutputStream out = new DataOutputStream(socket.getOutputStream());
-
-        if (in.readInt() != MAGIC) throw new IOException("Invalid Predrop handshake.");
-        String clientId = readString(in);
-        if (!expectedPeerId.equals(clientId)) throw new SecurityException("Peer installation identity mismatch.");
-        byte[] clientNonce = new byte[32];
-        in.readFully(clientNonce);
-        if (!replayGuard.accept(clientId, clientNonce, android.os.SystemClock.elapsedRealtime())) {
-            throw new SecurityException("Replayed client handshake nonce.");
-        }
-
-        byte[] serverNonce = nonce();
-        byte[] serverProof = SessionCrypto.createProof(peerSecret, clientId, localId,
-                clientNonce, serverNonce, "server");
-        out.writeInt(MAGIC);
-        writeString(out, localId);
-        out.write(serverNonce);
-        out.write(serverProof);
-        out.flush();
-
-        byte[] clientProof = new byte[32];
-        in.readFully(clientProof);
-        if (!SessionCrypto.verifyProof(peerSecret, clientId, localId,
-                clientNonce, serverNonce, "client", clientProof)) {
-            throw new SecurityException("Client authentication failed.");
-        }
-        byte[] key = SessionCrypto.deriveSessionKey(peerSecret, clientId, localId,
-                clientNonce, serverNonce);
-        socket.setSoTimeout(0);
+        byte[] clientNonce = null;
+        byte[] serverNonce = null;
+        byte[] serverProof = null;
+        byte[] clientProof = null;
+        byte[] key = null;
+        boolean success = false;
         try {
-            return new AuthenticatedTlsSession(socket, key, localId, expectedPeerId);
+            if (in.readInt() != MAGIC) throw new IOException("Invalid Predrop handshake.");
+            String clientId = readString(in);
+            if (!expectedPeerId.equals(clientId)) {
+                throw new SecurityException("Peer installation identity mismatch.");
+            }
+            clientNonce = new byte[32];
+            in.readFully(clientNonce);
+            if (!replayGuard.accept(clientId, clientNonce,
+                    android.os.SystemClock.elapsedRealtime())) {
+                throw new SecurityException("Replayed client handshake nonce.");
+            }
+
+            serverNonce = nonce();
+            serverProof = SessionCrypto.createProof(peerSecret, clientId, localId,
+                    clientNonce, serverNonce, "server");
+            out.writeInt(MAGIC);
+            writeString(out, localId);
+            out.write(serverNonce);
+            out.write(serverProof);
+            out.flush();
+
+            clientProof = new byte[32];
+            in.readFully(clientProof);
+            if (!SessionCrypto.verifyProof(peerSecret, clientId, localId,
+                    clientNonce, serverNonce, "client", clientProof)) {
+                throw new SecurityException("Client authentication failed.");
+            }
+            key = SessionCrypto.deriveSessionKey(peerSecret, clientId, localId,
+                    clientNonce, serverNonce);
+            AuthenticatedTlsSession session =
+                    new AuthenticatedTlsSession(socket, key, localId, expectedPeerId);
+            success = true;
+            return session;
         } finally {
-            Arrays.fill(key, (byte) 0);
-            Arrays.fill(clientNonce, (byte) 0);
-            Arrays.fill(serverNonce, (byte) 0);
-            Arrays.fill(serverProof, (byte) 0);
-            Arrays.fill(clientProof, (byte) 0);
+            if (clientNonce != null) Arrays.fill(clientNonce, (byte) 0);
+            if (serverNonce != null) Arrays.fill(serverNonce, (byte) 0);
+            if (serverProof != null) Arrays.fill(serverProof, (byte) 0);
+            if (clientProof != null) Arrays.fill(clientProof, (byte) 0);
+            if (key != null) Arrays.fill(key, (byte) 0);
+            if (!success) try { socket.close(); } catch (IOException ignored) { }
         }
     }
 
