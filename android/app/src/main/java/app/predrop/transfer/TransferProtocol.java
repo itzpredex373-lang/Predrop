@@ -42,15 +42,20 @@ public final class TransferProtocol {
         public final File savedFile;
         public final Uri savedUri;
         public final Uri sourceUri;
+        public final boolean duplicate;
         private Result(String name, long bytes, String sha256, File file) {
-            this(name, bytes, sha256, file, null, null);
+            this(name, bytes, sha256, file, null, null, false);
         }
         private Result(String name, long bytes, String sha256, File file, Uri uri) {
-            this(name, bytes, sha256, file, uri, null);
+            this(name, bytes, sha256, file, uri, null, false);
         }
         private Result(String name, long bytes, String sha256, File file, Uri uri, Uri source) {
+            this(name, bytes, sha256, file, uri, source, false);
+        }
+        private Result(String name, long bytes, String sha256, File file, Uri uri, Uri source, boolean duplicate) {
             this.fileName = name; this.bytes = bytes; this.sha256 = sha256;
             this.savedFile = file; this.savedUri = uri; this.sourceUri = source;
+            this.duplicate = duplicate;
         }
     }
 
@@ -136,12 +141,14 @@ public final class TransferProtocol {
         sendControl(session, finish);
 
         JSONObject acknowledgement = receiveControl(session);
-        if (!"complete".equals(acknowledgement.optString("type"))
+        String acknowledgementType = acknowledgement.optString("type");
+        if ((! "complete".equals(acknowledgementType) && !"duplicate".equals(acknowledgementType))
                 || acknowledgement.optLong("size", -1) != sent
                 || !finish.optString("sha256").equals(acknowledgement.optString("sha256"))) {
             throw new IOException("Receiver did not confirm file integrity.");
         }
-        return new Result(name, sent, finish.getString("sha256"), null, null, source);
+        return new Result(name, sent, finish.getString("sha256"), null, null, source,
+                "duplicate".equals(acknowledgementType));
     }
 
     public static Result receiveOne(Context context, AuthenticatedTlsSession session,
@@ -310,7 +317,12 @@ public final class TransferProtocol {
             if (new TransferHistoryStore(context).hasReceivedHash(actualHash)) {
                 keepPartial = false;
                 temporary.delete();
-                throw new IOException("This file was already received by Predrop (matching SHA-256).");
+                JSONObject duplicate = new JSONObject();
+                duplicate.put("type", "duplicate");
+                duplicate.put("size", received);
+                duplicate.put("sha256", actualHash);
+                sendControl(session, duplicate);
+                return new Result(name, received, actualHash, null, null, null, true);
             }
             if (finalFile.exists()) throw new IOException("Destination file already exists.");
             if (!finalFile.createNewFile()) throw new IOException("Could not reserve destination file.");
@@ -497,7 +509,12 @@ public final class TransferProtocol {
             if (new TransferHistoryStore(context).hasReceivedHash(actualHash)) {
                 keepPartial = false;
                 temp.delete();
-                throw new IOException("This file was already received by Predrop (matching SHA-256).");
+                JSONObject duplicate = new JSONObject();
+                duplicate.put("type", "duplicate");
+                duplicate.put("size", received);
+                duplicate.put("sha256", actualHash);
+                sendControl(session, duplicate);
+                return new Result(name, received, actualHash, null, null, null, true);
             }
             if (root.findFile(name) != null) {
                 keepPartial = false;
