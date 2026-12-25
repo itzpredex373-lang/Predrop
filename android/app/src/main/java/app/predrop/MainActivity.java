@@ -113,7 +113,10 @@ public class MainActivity extends Activity {
                             .show();
                 }
                 @Override public void onTransferCompleted(TransferProtocol.Result result, boolean incoming) {
-                    if (!incoming && result.sourceUri != null) queuedUris.remove(result.sourceUri);
+                    if (!incoming && result.sourceUri != null
+                            && !pendingQueue.getAll().contains(result.sourceUri)) {
+                        queuedUris.remove(result.sourceUri);
+                    }
                     Toast.makeText(MainActivity.this,
                             (incoming ? "Received " : "Sent ") + result.fileName,
                             Toast.LENGTH_LONG).show();
