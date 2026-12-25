@@ -32,6 +32,7 @@ public final class DeviceDiscovery {
     }
     private final Context context;
     private final NsdManager nsd;
+    private final String localDeviceId;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Peer> peers = new ArrayList<>();
     private final Set<String> resolving = new HashSet<>();
@@ -43,6 +44,7 @@ public final class DeviceDiscovery {
 
     public DeviceDiscovery(Context context) {
         this.context=context.getApplicationContext();
+        this.localDeviceId=new app.predrop.security.InstallationIdentityStore(this.context).getOrCreateId();
         nsd=(NsdManager)this.context.getSystemService(Context.NSD_SERVICE);
     }
 
@@ -93,7 +95,7 @@ public final class DeviceDiscovery {
                                 byte[] rawId=info.getAttributes().get("deviceId");
                                 if (rawId==null) return;
                                 String id=new String(rawId,java.nio.charset.StandardCharsets.UTF_8);
-                                if (!id.matches("[A-Za-z0-9._:-]{1,128}")) return;
+                                if (!id.matches("[A-Za-z0-9._:-]{1,128}") || localDeviceId.equals(id)) return;
                                 byte[] rawName=info.getAttributes().get("deviceName");
                                 String name=rawName==null?info.getServiceName():
                                     new String(rawName,java.nio.charset.StandardCharsets.UTF_8);
