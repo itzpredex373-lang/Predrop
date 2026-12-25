@@ -26,6 +26,7 @@ import app.predrop.security.HandshakeReplayGuard;
 import app.predrop.security.InstallationIdentityStore;
 import app.predrop.security.PairingApprovalCoordinator;
 import app.predrop.security.PairingTicket;
+import app.predrop.security.PairingTicketReplayStore;
 import app.predrop.security.TrustedDeviceStore;
 
 /** Reciprocal QR pairing: both devices scan, compare a code, authenticate and explicitly approve. */
@@ -168,6 +169,11 @@ public final class PairingActivity extends Activity {
         String value = data.getStringExtra(QrScanActivity.EXTRA_QR_VALUE);
         try {
             PairingTicket scanned = PairingTicket.decode(value, System.currentTimeMillis());
+            if (!new PairingTicketReplayStore(this).consume(
+                    scanned.copyNonce(), System.currentTimeMillis())) {
+                scanned.destroy();
+                throw new SecurityException("This pairing QR has already been used on this device.");
+            }
             if (localId.equals(scanned.deviceId)) throw new SecurityException("This is your own device QR.");
             if (localTicket == null) {
                 byte[] localPin = new LocalTlsIdentity(this).certificatePin();
@@ -271,6 +277,8 @@ public final class PairingActivity extends Activity {
                 runOnUiThread(() -> {
                     status.setText("Device trusted. Future reconnects can use secure credentials.");
                     Toast.makeText(this, "Predrop device paired and trusted.", Toast.LENGTH_LONG).show();
+                    if (localTicket != null) localTicket.destroy();
+                    if (peerTicket != null) peerTicket.destroy();
                     session.close();
                     session = null;
                     finish();
@@ -289,10 +297,14 @@ public final class PairingActivity extends Activity {
                 try { PairingApprovalExchange.exchange(session, code, false); }
                 catch (Exception ignored) { }
                 session.close();
+                if (localTicket != null) localTicket.destroy();
+                if (peerTicket != null) peerTicket.destroy();
                 runOnUiThread(this::finish);
             });
         } else {
             if (coordinator != null) coordinator.reject();
+            if (localTicket != null) localTicket.destroy();
+            if (peerTicket != null) peerTicket.destroy();
             finish();
         }
     }
@@ -334,6 +346,8 @@ public final class PairingActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (session != null) session.close();
+        if (localTicket != null) localTicket.destroy();
+        if (peerTicket != null) peerTicket.destroy();
         worker.shutdownNow();
         super.onDestroy();
     }
