@@ -144,8 +144,13 @@ public final class TrustedPeerServer implements AutoCloseable {
         if (sessions == null) {
             Set<AuthenticatedTlsSession> created = Collections.newSetFromMap(
                     new ConcurrentHashMap<AuthenticatedTlsSession, Boolean>());
-            Set<AuthenticatedTlsSession> existing = activeSessions.putIfAbsent(peerId, created);
-            sessions = existing == null ? created : existing;
+            Set<AuthenticatedTlsSession> existing = activeSessions.get(peerId);
+            if (existing == null) {
+                activeSessions.put(peerId, created);
+                sessions = created;
+            } else {
+                sessions = existing;
+            }
         }
         if (sessions.size() >= 2) return false;
         sessions.add(session);
