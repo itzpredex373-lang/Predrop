@@ -1,0 +1,125 @@
+package app.predrop.security;
+
+import android.util.Base64;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+
+/**
+ * Short-lived QR pairing ticket payload.
+ *
+ * The ticket is a bootstrap secret, not a trusted session. The receiving UI must show
+ * the matching confirmation code and require explicit user approval before saving trust.
+ * A transport handshake and mutual approval protocol must still be completed separately.
+ */
+public final class PairingTicket {
+    private static final String VERSION = "1";
+    private static final long MAX_LIFETIME_MS = 120_000L;
+    private static final int SECRET_BYTES = 32;
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    public final String deviceId;
+    public final String displayName;
+    public final long expiresAt;
+    private final byte[] secret;
+    private final byte[] ticketNonce;
+
+    private PairingTicket(String deviceId, String displayName, long expiresAt,
+                          byte[] secret, byte[] ticketNonce) {
+        this.deviceId = deviceId;
+        this.displayName = displayName;
+        this.expiresAt = expiresAt;
+        this.secret = secret.clone();
+        this.ticketNonce = ticketNonce.clone();
+    }
+
+    public static PairingTicket create(String deviceId, String displayName, long now)
+            throws JSONException {
+        validateIdentity(deviceId, displayName);
+        byte[] secret = new byte[SECRET_BYTES];
+        byte[] nonce = new byte[SECRET_BYTES];
+        RANDOM.nextBytes(secret);
+        RANDOM.nextBytes(nonce);
+        return new PairingTicket(deviceId, cleanName(displayName),
+                now + MAX_LIFETIME_MS, secret, nonce);
+    }
+
+    public String encode() throws JSONException {
+        JSONObject json = new JSONObject();
+        json.put("v", VERSION);
+        json.put("id", deviceId);
+        json.put("name", displayName);
+        json.put("exp", expiresAt);
+        json.put("secret", Base64.encodeToString(secret, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING));
+        json.put("nonce", Base64.encodeToString(ticketNonce, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING));
+        return "PREDROP1:" + Base64.encodeToString(
+                json.toString().getBytes(StandardCharsets.UTF_8),
+                Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+    }
+
+    public static PairingTicket decode(String encoded, long now) throws Exception {
+        if (encoded == null || !encoded.startsWith("PREDROP1:") || encoded.length() > 2048) {
+            throw new IllegalArgumentException("This is not a valid Predrop pairing code.");
+        }
+        byte[] jsonBytes = Base64.decode(encoded.substring(9),
+                Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+        JSONObject json = new JSONObject(new String(jsonBytes, StandardCharsets.UTF_8));
+        if (!VERSION.equals(json.optString("v"))) throw new IllegalArgumentException("Unsupported pairing version.");
+        String id = json.getString("id");
+        String name = json.getString("name");
+        long expiry = json.getLong("exp");
+        validateIdentity(id, name);
+        if (expiry <= now || expiry > now + MAX_LIFETIME_MS + 5_000L) {
+            throw new IllegalArgumentException("This pairing code has expired. Create a new one.");
+        }
+        byte[] secret = Base64.decode(json.getString("secret"), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+        byte[] nonce = Base64.decode(json.getString("nonce"), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+        if (secret.length != SECRET_BYTES || nonce.length != SECRET_BYTES) {
+            throw new IllegalArgumentException("Pairing code data is invalid.");
+        }
+        return new PairingTicket(id, cleanName(name), expiry, secret, nonce);
+    }
+
+    public boolean isExpired(long now) { return now >= expiresAt; }
+    public byte[] copySecretForPairingProtocol() { return secret.clone(); }
+    public byte[] copyNonce() { return ticketNonce.clone(); }
+
+    /** Short human-comparable code; never use it as the authentication secret. */
+    public String confirmationCode() throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256")
+                .digest(concat(secret, ticketNonce, deviceId.getBytes(StandardCharsets.UTF_8)));
+        long value = (((long) digest[0] & 0xff) << 24)
+                | (((long) digest[1] & 0xff) << 16)
+                | (((long) digest[2] & 0xff) << 8)
+                | ((long) digest[3] & 0xff);
+        return String.format(java.util.Locale.ROOT, "%08X", value);
+    }
+
+    private static void validateIdentity(String id, String name) {
+        if (id == null || !id.matches("[A-Za-z0-9._:-]{1,128}")) {
+            throw new IllegalArgumentException("Invalid Predrop device identity.");
+        }
+        if (name == null || name.trim().isEmpty() || name.length() > 64
+                || name.matches(".*[\\p{Cntrl}].*")) {
+            throw new IllegalArgumentException("Invalid device name.");
+        }
+    }
+
+    private static String cleanName(String name) { return name.trim(); }
+
+    private static byte[] concat(byte[]... values) {
+        int size = 0;
+        for (byte[] value : values) size += value.length;
+        byte[] result = new byte[size];
+        int offset = 0;
+        for (byte[] value : values) {
+            System.arraycopy(value, 0, result, offset, value.length);
+            offset += value.length;
+        }
+        return result;
+    }
+}
