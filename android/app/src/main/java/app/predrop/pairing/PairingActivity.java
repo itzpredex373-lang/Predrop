@@ -362,9 +362,10 @@ public final class PairingActivity extends Activity {
 
     private void rejectPairing() {
         if (session != null && authenticated) {
-            String code;
-            try { code = peerTicket == null ? "" : peerTicket.confirmationCode(); }
-            catch (Exception ignored) { code = ""; }
+            String resolvedCode;
+            try { resolvedCode = peerTicket == null ? "" : peerTicket.confirmationCode(); }
+            catch (Exception ignored) { resolvedCode = ""; }
+            final String code = resolvedCode;
             worker.execute(() -> {
                 try { PairingApprovalExchange.exchange(session, code, false); }
                 catch (Exception ignored) { }
