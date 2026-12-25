@@ -342,11 +342,17 @@ public class MainActivity extends Activity {
 
     private void card(LinearLayout parent, View child) {
         LinearLayout shell = column();
-        shell.setPadding(dp(16), dp(16), dp(16), dp(16));
-        shell.setBackgroundColor(PANEL);
+        shell.setPadding(dp(17), dp(16), dp(17), dp(16));
+        android.graphics.drawable.GradientDrawable surface =
+                new android.graphics.drawable.GradientDrawable();
+        surface.setColor(PANEL);
+        surface.setCornerRadius(dp(20));
+        surface.setStroke(dp(1), Color.argb(24, 190, 220, 230));
+        shell.setBackground(surface);
+        shell.setElevation(dp(1));
         shell.addView(child);
         LinearLayout.LayoutParams p = params(-2);
-        p.bottomMargin = dp(12);
+        p.bottomMargin = dp(13);
         parent.addView(shell, p);
     }
 
@@ -389,7 +395,7 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(NAVY);
         LinearLayout pageRoot = column();
-        pageRoot.setPadding(dp(20), dp(24), dp(20), dp(20));
+        pageRoot.setPadding(dp(18), dp(20), dp(18), dp(18));
         if (android.os.Build.VERSION.SDK_INT >= 35) {
             appRoot.setOnApplyWindowInsetsListener((view, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
@@ -412,19 +418,24 @@ public class MainActivity extends Activity {
             });
             top.addView(backHome);
         }
-        top.addView(label("◈  Predrop", 22, WHITE, true),
-                new LinearLayout.LayoutParams(0, -2, 1));
-        top.addView(label("LOCAL • PRIVATE", 10, MINT, true));
+        LinearLayout brand = column();
+        brand.addView(label("PREDROP", 11, MINT, true));
+        brand.addView(label("Share without limits.", 20, WHITE, true));
+        top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView privacy = label("●  LOCAL & PRIVATE", 9, MINT, true);
+        privacy.setPadding(dp(9), dp(7), dp(9), dp(7));
+        privacy.setBackground(roundBackground(Color.argb(35, 116, 224, 189), 20));
+        top.addView(privacy);
         pageRoot.addView(top);
         gap(pageRoot, 12);
 
         LinearLayout quickNav = new LinearLayout(this);
         quickNav.setOrientation(LinearLayout.HORIZONTAL);
         quickNav.setGravity(Gravity.CENTER);
-        quickNav.addView(topNavButton("⌂  Home", "Home"), new LinearLayout.LayoutParams(0, dp(46), 1));
+        quickNav.addView(topNavButton("⌂   Home", "Home"), new LinearLayout.LayoutParams(0, dp(50), 1));
         View quickGap = new View(this);
         quickNav.addView(quickGap, new LinearLayout.LayoutParams(dp(10), 1));
-        quickNav.addView(topNavButton("↗  Send", "Send"), new LinearLayout.LayoutParams(0, dp(46), 1));
+        quickNav.addView(topNavButton("＋   Send files", "Send"), new LinearLayout.LayoutParams(0, dp(50), 1));
         pageRoot.addView(quickNav);
         gap(pageRoot, 20);
 
@@ -442,7 +453,8 @@ public class MainActivity extends Activity {
         LinearLayout nav = new LinearLayout(this);
         nav.setGravity(Gravity.CENTER);
         nav.setPadding(dp(8), dp(7), dp(8), dp(7));
-        nav.setBackgroundColor(PANEL);
+        nav.setBackground(roundBackground(PANEL, 19));
+        nav.setElevation(dp(8));
         String[][] pages = {
                 {"⌂", "Home"}, {"↗", "Send"}, {"⇄", "Transfers"},
                 {"▣", "Devices"}, {"⚙", "Settings"}
@@ -453,11 +465,11 @@ public class MainActivity extends Activity {
             TextView tab = label(item[0] + "\n" + page, 11,
                     selected ? MINT : MUTED, selected);
             tab.setGravity(Gravity.CENTER);
-            tab.setPadding(0, dp(7), 0, dp(7));
+            tab.setPadding(0, dp(8), 0, dp(8));
             android.graphics.drawable.GradientDrawable bg =
                     new android.graphics.drawable.GradientDrawable();
-            bg.setColor(selected ? Color.rgb(34, 61, 75) : PANEL);
-            bg.setCornerRadius(dp(12));
+            bg.setColor(selected ? Color.argb(48, 116, 224, 189) : PANEL);
+            bg.setCornerRadius(dp(15));
             tab.setBackground(bg);
             tab.setOnClickListener(v -> navigate(page));
             nav.addView(tab, new LinearLayout.LayoutParams(0, dp(54), 1));
@@ -471,7 +483,8 @@ public class MainActivity extends Activity {
     private TextView topNavButton(String title, String page) {
         TextView button = label(title, 14, currentPage.equals(page) ? Color.rgb(8, 35, 27) : WHITE, true);
         button.setGravity(Gravity.CENTER);
-        button.setBackground(roundBackground(currentPage.equals(page) ? MINT : Color.rgb(39, 54, 74), 14));
+        button.setBackground(roundBackground(currentPage.equals(page) ? MINT : PANEL, 16));
+        button.setPadding(dp(10), dp(8), dp(10), dp(8));
         button.setOnClickListener(v -> {
             if (!page.equals(currentPage)) {
                 pageHistory.add(currentPage);
@@ -490,24 +503,27 @@ public class MainActivity extends Activity {
     }
 
     private void heading(String title, String subtitle) {
-        content.addView(label(title, 32, WHITE, true));
-        gap(content, 8);
-        content.addView(label(subtitle, 14, MUTED, false));
-        gap(content, 24);
+        content.addView(label(title, 29, WHITE, true));
+        gap(content, 7);
+        TextView supporting = label(subtitle, 14, MUTED, false);
+        supporting.setLineSpacing(dp(2), 1.0f);
+        content.addView(supporting);
+        gap(content, 21);
     }
 
     private void renderHome() {
-        heading("Share locally. Simply.", "Send files directly between devices on your local network.");
+        DeviceProfileStore homeProfile = new DeviceProfileStore(this);
+        heading("Hello, " + homeProfile.getDisplayName() + " 👋", "Your private space to move files between devices on the same Wi-Fi.");
         LinearLayout summary = column();
-        summary.addView(label("READY TO SEND", 11, MINT, true));
-        gap(summary, 8);
-        summary.addView(label(queuedUris.size() + " file(s) waiting in your send queue", 17, WHITE, true));
-        gap(summary, 6);
-        summary.addView(label("No cloud storage. No account. Your files stay on your devices.", 12, MUTED, false));
+        summary.addView(label("READY TO SHARE", 10, MINT, true));
+        gap(summary, 9);
+        summary.addView(label(queuedUris.size() + " file(s) in your send queue", 20, WHITE, true));
+        gap(summary, 7);
+        summary.addView(label("No cloud upload. No account. Your files stay on your devices.", 12, MUTED, false));
         card(content, summary);
-        content.addView(action("Choose files", true, this::openPicker), params(-2));
-        gap(content, 10);
-        content.addView(action("View devices", false, () -> navigate("Devices")), params(-2));
+        content.addView(action("＋   Select files to send", true, this::openPicker), params(-2));
+        gap(content, 9);
+        content.addView(action("▣   Manage my devices", false, () -> navigate("Devices")), params(-2));
         gap(content, 10);
         content.addView(action(
                 serviceBound && transferService != null && transferService.isListening()
@@ -515,9 +531,15 @@ public class MainActivity extends Activity {
                 false, serviceBound && transferService != null && transferService.isListening()
                         ? this::stopReceiving : this::startReceiving), params(-2));
         gap(content, 22);
-        content.addView(label("HOW IT WORKS", 11, MINT, true));
-        gap(content, 10);
-        content.addView(label("1. Connect both devices to the same reachable local network.\n\n2. Pair and approve the other Predrop device.\n\n3. Select files and approve the incoming transfer.", 14, WHITE, false));
+        LinearLayout how = column();
+        how.addView(label("GET STARTED", 10, MINT, true));
+        gap(how, 10);
+        how.addView(label("01   Connect both devices to the same Wi-Fi or hotspot.", 13, WHITE, false));
+        gap(how, 9);
+        how.addView(label("02   Pair once and choose whether to trust the device.", 13, WHITE, false));
+        gap(how, 9);
+        how.addView(label("03   Select files and approve incoming transfers.", 13, WHITE, false));
+        card(content, how);
         gap(content, 18);
         content.addView(action("Find Predrop devices", false, this::startDiscovery), params(-2));
         gap(content, 8);
@@ -690,12 +712,21 @@ public class MainActivity extends Activity {
                 gap(item, 8);
                 item.addView(action(device.autoAccept ? "Turn Auto Accept off" : "Turn Auto Accept on",
                         false, () -> {
-                            try {
-                                trustedStore.setAutoAccept(device.deviceId, !device.autoAccept);
-                                render();
-                            } catch (Exception e) {
-                                showMessage("Could not change Auto Accept: " + e.getMessage());
-                            }
+                            String explanation = device.autoAccept
+                                    ? "Incoming transfers from @" + device.displayName + " will need your approval again."
+                                    : "Only @" + device.displayName + " can send without asking. Enable only if you trust this device.";
+                            new android.app.AlertDialog.Builder(this)
+                                    .setTitle(device.autoAccept ? "Disable Auto Accept?" : "Enable Auto Accept?")
+                                    .setMessage(explanation)
+                                    .setNegativeButton("Cancel", null)
+                                    .setPositiveButton(device.autoAccept ? "Turn off" : "Enable", (dialog, which) -> {
+                                        try {
+                                            trustedStore.setAutoAccept(device.deviceId, !device.autoAccept);
+                                            render();
+                                        } catch (Exception e) {
+                                            showMessage("Could not change Auto Accept: " + e.getMessage());
+                                        }
+                                    }).show();
                         }));
                 DeviceDiscovery.Peer onlinePeer = null;
                 for (DeviceDiscovery.Peer candidate : discoveredPeers) {
@@ -869,7 +900,7 @@ public class MainActivity extends Activity {
         settingsSearch.setHint("⌕  Search settings");
         settingsSearch.setTextSize(14);
         settingsSearch.setPadding(dp(14), dp(10), dp(14), dp(10));
-        settingsSearch.setBackground(roundBackground(Color.rgb(30, 44, 63), 14));
+        settingsSearch.setBackground(roundBackground(PANEL, 15));
         content.addView(settingsSearch, params(dp(50)));
         gap(content, 12);
         settingsSearch.addTextChangedListener(new android.text.TextWatcher() {
@@ -895,7 +926,7 @@ public class MainActivity extends Activity {
         deviceNameField.setHintTextColor(MUTED);
         deviceNameField.setHint("Choose a name other devices can recognize");
         deviceNameField.setText(profile.getDisplayName());
-        deviceNameField.setBackground(roundBackground(Color.rgb(30, 44, 63), 12));
+        deviceNameField.setBackground(roundBackground(PANEL, 14));
         deviceNameField.setPadding(dp(14), dp(10), dp(14), dp(10));
         usernameCard.addView(deviceNameField, params(dp(52)));
         gap(usernameCard, 8);
@@ -1037,7 +1068,7 @@ public class MainActivity extends Activity {
 
         card(content, label("PRIVACY & SECURITY\nFiles stay on your local network. Trusted devices use pinned TLS and encrypted saved credentials. Unknown devices cannot send files until trusted.",
                 13, WHITE, false));
-        content.addView(label("Version 0.1.0 • Development build", 12, MUTED, false));
+        content.addView(label("Predrop • Version 0.1.0 • Development build", 11, MUTED, false));
     }
 
     private boolean containsSettingsText(View view, String needle) {
