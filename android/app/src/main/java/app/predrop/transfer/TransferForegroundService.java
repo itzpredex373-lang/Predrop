@@ -305,8 +305,9 @@ public final class TransferForegroundService extends Service {
             } else {
                 File downloads = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                 if (downloads == null) downloads = new File(getFilesDir(), "received");
-                if (!downloads.exists() && !downloads.mkdirs()) throw new IllegalStateException("Cannot create receive folder.");
-                StatFs stats = new StatFs(downloads.getAbsolutePath());
+                File statsRoot = downloads.exists() ? downloads : downloads.getParentFile();
+                if (statsRoot == null || !statsRoot.exists()) statsRoot = getFilesDir();
+                StatFs stats = new StatFs(statsRoot.getAbsolutePath());
                 long free = stats.getAvailableBytes();
                 long quota = Math.max(0L, Math.min(2L * 1024 * 1024 * 1024, free - 64L * 1024 * 1024));
                 result = TransferProtocol.receiveOne(
