@@ -552,19 +552,8 @@ public class MainActivity extends Activity {
 
     private void renderDevices() {
         heading("Your devices", "Find devices by username. No IP address entry is needed.");
-        try {
-            java.util.List<java.net.InetAddress> localAddresses =
-                    app.predrop.network.LocalNetworkAddresses.getLocalAddresses();
-            if (!localAddresses.isEmpty()) {
-                StringBuilder addresses = new StringBuilder("This device: ");
-                for (int i = 0; i < localAddresses.size(); i++) {
-                    if (i > 0) addresses.append("  •  ");
-                    addresses.append(localAddresses.get(i).getHostAddress());
-                }
-                content.addView(label(addresses.toString(), 12, MUTED, false));
-                gap(content, 10);
-            }
-        } catch (Exception ignored) { }
+        content.addView(label("Nearby devices appear here by username. Both devices must be on the same Wi-Fi or hotspot.", 12, MUTED, false));
+        gap(content, 10);
         content.addView(action("Pair a new device", true,
                 () -> startActivity(new Intent(this, PairingActivity.class))), params(-2));
         gap(content, 8);
@@ -798,24 +787,24 @@ public class MainActivity extends Activity {
             }
         }), params(-2));
         gap(content, 8);
-        content.addView(label("DEVICE NAME", 11, MINT, true));
+        content.addView(label("PREDROP USERNAME", 11, MINT, true));
         gap(content, 8);
         DeviceProfileStore profile = new DeviceProfileStore(this);
         android.widget.EditText deviceNameField = new android.widget.EditText(this);
         deviceNameField.setSingleLine(true);
         deviceNameField.setTextColor(WHITE);
         deviceNameField.setHintTextColor(MUTED);
-        deviceNameField.setHint("Name shown to nearby Predrop devices");
+        deviceNameField.setHint("@username / device name shown nearby");
         deviceNameField.setText(profile.getDisplayName());
         content.addView(deviceNameField, params(dp(52)));
         gap(content, 8);
-        content.addView(action("Save device name", true, () -> {
+        content.addView(action("Save username", true, () -> {
             try {
                 profile.setDisplayName(deviceNameField.getText().toString());
                 if (serviceBound && transferService != null && transferService.isListening()) {
                     transferService.refreshAdvertisement();
                 }
-                Toast.makeText(this, "Device name saved. Nearby Predrop devices will see the updated label after discovery refresh.",
+                Toast.makeText(this, "Username saved. Nearby Predrop devices will see the updated label after discovery refresh.",
                         Toast.LENGTH_LONG).show();
             } catch (Exception e) {
                 showMessage("Could not save device name: " + e.getMessage());
