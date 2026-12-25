@@ -13,13 +13,14 @@ This is the implementation contract for the Android-first release. A feature is 
 
 ## Trusted-device lifecycle
 
-1. Pairing establishes a cryptographically authenticated peer secret (minimum 256 bits) after explicit approval.
-2. The user must separately choose “Trust this device” before the credential is persisted.
-3. Android stores the credential encrypted using AES-256-GCM with a non-exportable Android Keystore key. Windows will use Windows Credential Manager/DPAPI.
-4. Reconnection uses the saved peer identity and a fresh challenge-response handshake. The peer secret is never sent over the network.
-5. Each connection gets a new session key/token with limited scope and lifetime. IP address and display name are not identity.
-6. Removing trust deletes the local credential, disables Auto Accept, and invalidates local sessions. When the peer is reachable, a revocation message should also be sent; the remote device must remove its matching trust record.
-7. If local secure storage is invalidated or cannot be decrypted, fail closed and require pairing again. Never silently downgrade to unauthenticated transfer.
+1. Reciprocal, short-lived QR tickets exchange a one-time 256-bit pairing secret and both certificate fingerprints. The QR ticket expires and is replay-checked; it is not a persistent credential.
+2. Both devices establish mutually pinned TLS and verify fresh HMAC challenge-response proofs. Both users must approve the matching confirmation code before trust is saved.
+3. The user must separately choose “Trust this device” before the credential is persisted.
+4. Android stores the credential encrypted using AES-256-GCM with a non-exportable Android Keystore key. Windows will use Windows Credential Manager/DPAPI.
+5. Reconnection uses the saved peer identity and a fresh challenge-response handshake. The peer secret is never sent over the network.
+6. Each connection gets a new session key/token with limited scope and lifetime. IP address and display name are not identity.
+7. Removing trust deletes the local credential, disables Auto Accept, and invalidates local sessions. When the peer is reachable, a revocation message should also be sent; the remote device must remove its matching trust record.
+8. If local secure storage is invalidated or cannot be decrypted, fail closed and require pairing again. Never silently downgrade to unauthenticated transfer.
 
 ## Auto Accept policy
 
@@ -34,7 +35,7 @@ This is the implementation contract for the Android-first release. A feature is 
 
 - Perform device authentication at connection/session setup, not for every data chunk.
 - Reuse a live authenticated TLS connection for a transfer session.
-- Use TLS 1.2+ (TLS 1.3 where supported) with certificate/public-key identity pinning established during pairing. Never disable certificate validation to make local TLS work.
+- Use TLS 1.2+ (TLS 1.3 where supported) with exact certificate fingerprint pinning exchanged during reciprocal QR pairing. Never disable certificate validation to make local TLS work.
 - Stream data with bounded buffers and adaptive chunk sizes. Avoid loading whole files into memory.
 - Hash while streaming where practical; compare the final SHA-256 before atomically moving the temporary file into the destination.
 - Do not recompress already-compressed formats by default.
@@ -79,4 +80,12 @@ This is the implementation contract for the Android-first release. A feature is 
 
 ## Current implementation status
 
-The Android encrypted local trusted-device credential store has been added. Pairing, authenticated reconnection, TLS transport, remote revocation, transfer engine, and security tests are still pending. This is not yet a complete or audited security system.
+Implemented Android source modules include encrypted trusted-device storage, installation identity, reciprocal QR pairing, on-device QR generation/scanning, one-time ticket replay protection, mutual certificate-pinned TLS pairing, HMAC challenge-response, trusted-peer TLS reconnection, local service discovery/advertisement, a foreground transfer service, receiver consent, bounded file streaming, SHA-256 verification, temporary-file finalization, and cooperative pause/cancel controls.
+
+Important remaining gaps:
+- Source has not yet been built or run on a real Android device. Unit tests have been added but have not been executed.
+- Remote trust revocation and invalidation of already-open sessions are not implemented.
+- Transfer retry/resume, progress/speed/ETA, SAF receive-folder selection, rate limits, and abandoned-file cleanup remain pending.
+- The current implementation has not undergone a dependency audit, static analysis, interoperability testing, or independent security review.
+
+Do not describe Predrop as audited, vulnerability-free, or release-ready until the release gates pass.
