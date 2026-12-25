@@ -24,9 +24,10 @@ public final class PairingApprovalExchange {
         byte[] payload = message.toString().getBytes(StandardCharsets.UTF_8);
 
         session.setReadTimeout(30_000);
+        byte[] response = null;
         try {
             session.sendChunk(payload, 0, payload.length);
-            byte[] response = session.receiveChunk();
+            response = session.receiveChunk();
             if (response == null || response.length == 0 || response.length > 1024) {
                 throw new IOException("The other device did not confirm pairing.");
             }
@@ -39,7 +40,9 @@ public final class PairingApprovalExchange {
             }
             return localAccepted && remote.optBoolean("accepted", false);
         } finally {
-            session.setReadTimeout(0);
+            java.util.Arrays.fill(payload, (byte) 0);
+            if (response != null) java.util.Arrays.fill(response, (byte) 0);
+            session.setReadTimeout(120_000);
         }
     }
 }
