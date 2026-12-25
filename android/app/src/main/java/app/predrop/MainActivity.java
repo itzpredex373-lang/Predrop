@@ -606,12 +606,16 @@ public class MainActivity extends Activity {
         java.util.Map<String, app.predrop.transfer.TransferProgress.Snapshot> snapshots =
                 serviceBound && transferService != null
                         ? transferService.getActiveTransferProgress() : new java.util.HashMap<>();
+        java.util.Map<String, String> transferNames = serviceBound && transferService != null
+                ? transferService.getActiveTransferNames() : new java.util.HashMap<>();
         if (active.isEmpty()) {
             card(content, label("No active transfers", 17, WHITE, true));
         } else {
             for (String jobId : active) {
                 LinearLayout item = column();
-                item.addView(label("Transfer " + jobId.substring(0, 8), 15, WHITE, true));
+                String transferName = transferNames.get(jobId);
+                item.addView(label((transferName == null ? "Transfer" : transferName)
+                        + "  •  " + jobId.substring(0, 8), 15, WHITE, true));
                 app.predrop.transfer.TransferProgress.Snapshot progress = snapshots.get(jobId);
                 if (progress != null) {
                     item.addView(label(progress.percent + "%  •  " + formatBytes(progress.bytesTransferred)
