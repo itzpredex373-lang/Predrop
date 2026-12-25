@@ -203,7 +203,7 @@ public final class TransferProtocol {
         }
         IncomingTransferRequests.Request request = requestStore.create(
                 session.getPeerDeviceId(), peerDisplayName, name, size,
-                System.currentTimeMillis());
+                android.os.SystemClock.elapsedRealtime());
 
         IncomingRequestPolicy.Decision policy = IncomingRequestPolicy.evaluate(
                 trustedStore, session.getPeerDeviceId(), true, size, remainingQuota,
@@ -234,7 +234,7 @@ public final class TransferProtocol {
         boolean finalized = false;
         try {
             try {
-                requestStore.accept(request.requestId, System.currentTimeMillis());
+                requestStore.accept(request.requestId, android.os.SystemClock.elapsedRealtime());
             } catch (IllegalStateException expired) {
                 sendDecision(session, false);
                 throw new IOException("The receiver approval expired.", expired);
@@ -372,14 +372,14 @@ public final class TransferProtocol {
             }
         }
         IncomingTransferRequests.Request request = requestStore.create(
-                session.getPeerDeviceId(), peerDisplayName, name, size, System.currentTimeMillis());
+                session.getPeerDeviceId(), peerDisplayName, name, size, android.os.SystemClock.elapsedRealtime());
         IncomingRequestPolicy.Decision policy = IncomingRequestPolicy.evaluate(
                 trustedStore, session.getPeerDeviceId(), true, size, remainingQuota,
                 root.canWrite(), true, true);
         boolean accepted = policy == IncomingRequestPolicy.Decision.AUTO_ACCEPT_ELIGIBLE
                 || (policy == IncomingRequestPolicy.Decision.REQUIRE_USER_APPROVAL && approval.approve(request));
         if (!accepted) {
-            requestStore.reject(request.requestId, System.currentTimeMillis());
+            requestStore.reject(request.requestId, android.os.SystemClock.elapsedRealtime());
             sendDecision(session, false);
             throw new IOException("Receiver rejected the transfer.");
         }
@@ -400,7 +400,7 @@ public final class TransferProtocol {
         boolean finalized = false;
         try {
             try {
-                requestStore.accept(request.requestId, System.currentTimeMillis());
+                requestStore.accept(request.requestId, android.os.SystemClock.elapsedRealtime());
             } catch (IllegalStateException expired) {
                 sendDecision(session, false);
                 throw new IOException("The receiver approval expired.", expired);
@@ -448,7 +448,7 @@ public final class TransferProtocol {
     }
 
     private static void safeReject(IncomingTransferRequests store, String requestId) {
-        try { store.reject(requestId, System.currentTimeMillis()); }
+        try { store.reject(requestId, android.os.SystemClock.elapsedRealtime()); }
         catch (IllegalStateException ignored) { }
     }
 
