@@ -24,6 +24,7 @@ import app.predrop.network.LocalTlsIdentity;
 import app.predrop.network.PairingTls;
 import app.predrop.security.HandshakeReplayGuard;
 import app.predrop.security.InstallationIdentityStore;
+import app.predrop.security.DeviceProfileStore;
 import app.predrop.security.PairingApprovalCoordinator;
 import app.predrop.security.PairingTicket;
 import app.predrop.security.PairingTicketReplayStore;
@@ -158,7 +159,7 @@ public final class PairingActivity extends Activity {
     private void createInitialTicket() {
         try {
             byte[] pin = new LocalTlsIdentity(this).certificatePin();
-            localTicket = PairingTicket.create(localId, android.os.Build.MODEL,
+            localTicket = PairingTicket.create(localId, new DeviceProfileStore(this).getDisplayName(),
                     System.currentTimeMillis(), pin);
             showTicket(localTicket, "Let the other device scan this QR. It will display a reciprocal QR for you to scan.");
             serverRole = false;
@@ -189,7 +190,7 @@ public final class PairingActivity extends Activity {
             if (localId.equals(scanned.deviceId)) throw new SecurityException("This is your own device QR.");
             if (localTicket == null) {
                 byte[] localPin = new LocalTlsIdentity(this).certificatePin();
-                localTicket = PairingTicket.createReciprocal(localId, android.os.Build.MODEL,
+                localTicket = PairingTicket.createReciprocal(localId, new DeviceProfileStore(this).getDisplayName(),
                         System.currentTimeMillis(), scanned, localPin);
                 peerTicket = scanned;
                 serverRole = true;
