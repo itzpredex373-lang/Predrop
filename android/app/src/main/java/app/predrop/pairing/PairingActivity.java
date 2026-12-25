@@ -36,6 +36,7 @@ public final class PairingActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView status;
     private TextView codeLabel;
+    private TextView localAddressLabel;
     private ImageView qrImage;
     private EditText peerIp;
     private EditText confirmationInput;
@@ -81,6 +82,10 @@ public final class PairingActivity extends Activity {
         status.setTextColor(Color.LTGRAY);
         status.setTextSize(14);
         root.addView(status);
+        localAddressLabel = new TextView(this);
+        localAddressLabel.setTextColor(Color.rgb(116, 224, 189));
+        localAddressLabel.setTextSize(13);
+        root.addView(localAddressLabel);
 
         createButton = button("Create my pairing QR", () -> createInitialTicket());
         root.addView(createButton);
@@ -311,7 +316,7 @@ public final class PairingActivity extends Activity {
 
     private void showLocalAddresses() {
         try {
-            status.append("\nLocal address: " + firstLocalAddress().getHostAddress()
+            localAddressLabel.setText("This device IP: " + firstLocalAddress().getHostAddress()
                     + ":" + PAIRING_PORT);
         } catch (Exception ignored) { }
     }
