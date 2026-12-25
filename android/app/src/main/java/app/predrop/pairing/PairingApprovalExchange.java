@@ -42,7 +42,10 @@ public final class PairingApprovalExchange {
         } finally {
             java.util.Arrays.fill(payload, (byte) 0);
             if (response != null) java.util.Arrays.fill(response, (byte) 0);
-            session.setReadTimeout(120_000);
+            if (!session.isClosed()) {
+                try { session.setReadTimeout(120_000); }
+                catch (IOException ignored) { }
+            }
         }
     }
 }
