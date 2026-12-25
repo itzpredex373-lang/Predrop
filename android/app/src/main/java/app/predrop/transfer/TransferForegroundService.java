@@ -18,6 +18,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.UUID;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import app.predrop.network.DeviceAdvertiser;
 import app.predrop.network.TrustedPeerClient;
@@ -47,6 +50,7 @@ public final class TransferForegroundService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService transferWorkers = Executors.newFixedThreadPool(3);
     private final IncomingTransferRequests requests = new IncomingTransferRequests();
+    private final Map<String, TransferControl> activeControls = new ConcurrentHashMap<>();
     private TrustedDeviceStore trustedStore;
     private TrustedPeerServer server;
     private DeviceAdvertiser advertiser;
@@ -108,22 +112,50 @@ public final class TransferForegroundService extends Service {
         updateNotification("Predrop receiving is paused");
     }
 
-    public void sendFile(String host, int port, String peerId,
-                         android.net.Uri source, String fileName) {
+    public String sendFile(String host, int port, String peerId,
+                           android.net.Uri source, String fileName) {
+        String jobId = UUID.randomUUID().toString();
+        TransferControl control = new TransferControl();
+        activeControls.put(jobId, control);
         transferWorkers.execute(() -> {
             try (app.predrop.network.AuthenticatedTlsSession session =
                          new TrustedPeerClient(this, trustedStore).connect(host, port, peerId)) {
-                TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName);
+                TransferProtocol.Result result = TransferProtocol.sendOne(this, session, source, fileName, control);
                 ServiceListener callback = listener;
                 if (callback != null) main.post(() -> callback.onTransferCompleted(result, false));
             } catch (Exception e) {
                 notifyError("Send failed: " + e.getMessage());
+            } finally {
+                activeControls.remove(jobId);
             }
         });
+        return jobId;
+    }
+
+    public java.util.List<String> getActiveTransferIds() {
+        return new java.util.ArrayList<>(activeControls.keySet());
+    }
+
+    public void pauseTransfer(String jobId) {
+        TransferControl control = activeControls.get(jobId);
+        if (control != null) control.pause();
+    }
+
+    public void resumeTransfer(String jobId) {
+        TransferControl control = activeControls.get(jobId);
+        if (control != null) control.resume();
+    }
+
+    public void cancelTransfer(String jobId) {
+        TransferControl control = activeControls.get(jobId);
+        if (control != null) control.cancel();
     }
 
     private void receiveFromPeer(TrustedDeviceStore.TrustedDevice peer,
                                  app.predrop.network.AuthenticatedTlsSession session) {
+        String jobId = UUID.randomUUID().toString();
+        TransferControl control = new TransferControl();
+        activeControls.put(jobId, control);
         try (app.predrop.network.AuthenticatedTlsSession active = session) {
             File downloads = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
             if (downloads == null) downloads = new File(getFilesDir(), "received");
@@ -133,11 +165,13 @@ public final class TransferForegroundService extends Service {
             long quota = Math.max(0L, Math.min(2L * 1024 * 1024 * 1024, free - 64L * 1024 * 1024));
             TransferProtocol.Result result = TransferProtocol.receiveOne(
                     this, active, downloads, trustedStore, requests,
-                    request -> awaitUserApproval(request), quota);
+                    request -> awaitUserApproval(request), quota, control);
             ServiceListener callback = listener;
             if (callback != null) main.post(() -> callback.onTransferCompleted(result, true));
         } catch (Exception e) {
             notifyError("Receive failed: " + e.getMessage());
+        } finally {
+            activeControls.remove(jobId);
         }
     }
 
