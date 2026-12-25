@@ -46,6 +46,8 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [x] Prevent duplicate queued sends to the same peer, release reservations on service-start failure, and refresh the persisted send queue when the Android UI returns from the background.
 - [x] Close newly authenticated sockets when the receive-worker queue is saturated; queued outgoing jobs check cancellation before connecting.
 - [x] Add bounded per-peer incoming transfer request rate limits.
+- [x] Persist explicit receiving-service state so Android sticky restarts restore receiving only when the user had enabled it; send-only restarts do not accidentally start the receive server.
+- [x] Show active outgoing file names in Transfers, expose progress descriptions to accessibility services, and refresh the persistent notification with throttled live transfer progress.
 - [x] Validate generated ZIP entry paths, case-insensitive duplicates, and file/directory prefix collisions; received ZIP files are never auto-extracted.
 
 ## Phase 4 — Android completion and release gate
@@ -57,7 +59,7 @@ Android is the first delivery target. Do not build an APK until the complete And
 - [ ] Test Auto Accept restrictions, remote trust removal, and active-session invalidation.
 - [ ] Test large files, multiple files, storage exhaustion, interruption, and SHA-256 mismatch.
 - [ ] Benchmark encrypted transfers on representative Android devices.
-- [ ] Complete Android UI and accessibility/error handling.
+- [ ] Complete Android UI and accessibility/error handling (navigation/progress accessibility labels and active file names are implemented; full screen-reader, small-screen, and error-state review remains).
 - [ ] Only after every Android feature and release gate is complete, build the APK.
 - [ ] User installs/tests the APK; fix issues and repeat tests until successful.
 
@@ -73,4 +75,4 @@ Android is the first delivery target. Do not build an APK until the complete And
 Do not mark the MVP complete until Android-to-Windows and Windows-to-Android transfers pass real-device tests on reachable Wi-Fi/hotspot networks. Security and performance claims must be backed by tests, not assumptions.
 
 ## Current status
-The Android implementation is in progress. GitHub Actions run 51839294986 completed successfully on 2026-12-25: Android unit tests, Android lint, and debug APK build all passed. The APK was built by CI, but a physical two-device transfer test has not been completed. Safe resume after a dropped connection remains unimplemented; the current retry path starts the file again. Real-device pairing, trust, interruption, performance, and accessibility release gates remain open. Checked boxes indicate implementation or automated checks only; they do not imply physical-device verification. Windows remains a starter shell and is not ready for Android interoperability.
+The Android implementation is in progress. GitHub Actions run 51839294986 completed successfully on 2026-12-25: Android unit tests, Android lint, and debug APK build all passed. The APK was built by CI, but a physical two-device transfer test has not been completed. Safe resume after a dropped connection remains unimplemented; the current retry path starts the file again. Receiving-mode intent now survives a sticky service restart, and active transfer labels/progress notifications have been improved, but in-flight transfer state is not restored after process death. Duplicate-content detection, automatic recovery/retry after network changes, and full UI/accessibility review remain open. Real-device pairing, trust, interruption, performance, and accessibility release gates remain open. Checked boxes indicate implementation or automated checks only; they do not imply physical-device verification. Windows remains a starter shell and is not ready for Android interoperability.
