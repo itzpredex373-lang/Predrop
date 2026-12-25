@@ -82,7 +82,7 @@ public final class PairingActivity extends Activity {
         title.setText("Pair a device");
         title.setTextSize(30);
         title.setTextColor(Color.WHITE);
-        title.setTypeface(null, 1);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
         root.addView(title);
 
         status = new TextView(this);
