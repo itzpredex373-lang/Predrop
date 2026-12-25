@@ -21,7 +21,9 @@ public final class SafeFileName {
         if (dot >= 0) base = base.substring(0, dot);
         String upper = base.trim().toUpperCase(Locale.ROOT);
         if (upper.equals("CON") || upper.equals("PRN") || upper.equals("AUX")
-                || upper.equals("NUL") || upper.matches("COM[1-9]") || upper.matches("LPT[1-9]")) {
+                || upper.equals("NUL") || upper.equals("CONIN$") || upper.equals("CONOUT$")
+                || upper.matches("COM[1-9]") || upper.matches("LPT[1-9]")
+                || upper.matches("COM[¹²³]") || upper.matches("LPT[¹²³]")) {
             throw new IOException("This file name is reserved on Windows.");
         }
         return value;
