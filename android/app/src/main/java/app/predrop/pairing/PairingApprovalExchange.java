@@ -22,20 +22,21 @@ public final class PairingApprovalExchange {
         message.put("accepted", localAccepted);
         message.put("code", confirmationCode.toUpperCase(java.util.Locale.ROOT));
         byte[] payload = message.toString().getBytes(StandardCharsets.UTF_8);
+
         session.setReadTimeout(30_000);
         try {
             session.sendChunk(payload, 0, payload.length);
             byte[] response = session.receiveChunk();
-        if (response == null || response.length == 0 || response.length > 1024) {
-            throw new IOException("The other device did not confirm pairing.");
-        }
-        JSONObject remote = new JSONObject(new String(response, StandardCharsets.UTF_8));
-        if (!"pairing-approval-v1".equals(remote.optString("type"))) {
-            throw new IOException("Invalid pairing approval response.");
-        }
-        if (!confirmationCode.equalsIgnoreCase(remote.optString("code"))) {
-            throw new SecurityException("Pairing confirmation codes do not match.");
-        }
+            if (response == null || response.length == 0 || response.length > 1024) {
+                throw new IOException("The other device did not confirm pairing.");
+            }
+            JSONObject remote = new JSONObject(new String(response, StandardCharsets.UTF_8));
+            if (!"pairing-approval-v1".equals(remote.optString("type"))) {
+                throw new IOException("Invalid pairing approval response.");
+            }
+            if (!confirmationCode.equalsIgnoreCase(remote.optString("code"))) {
+                throw new SecurityException("Pairing confirmation codes do not match.");
+            }
             return localAccepted && remote.optBoolean("accepted", false);
         } finally {
             session.setReadTimeout(0);
