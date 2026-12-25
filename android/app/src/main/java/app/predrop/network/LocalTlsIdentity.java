@@ -31,6 +31,7 @@ public final class LocalTlsIdentity {
         if (store.containsAlias(ALIAS)) return;
 
         Calendar start = Calendar.getInstance();
+        start.add(Calendar.DAY_OF_YEAR, -1);
         Calendar end = Calendar.getInstance();
         end.add(Calendar.YEAR, 8);
         byte[] serialBytes = new byte[16];
