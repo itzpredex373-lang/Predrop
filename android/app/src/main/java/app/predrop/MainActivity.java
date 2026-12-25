@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
         if (launchIntent != null && (Intent.ACTION_SEND.equals(launchIntent.getAction())
                 || Intent.ACTION_SEND_MULTIPLE.equals(launchIntent.getAction()))) {
             currentPage = "Send";
+            setIntent(new Intent());
         }
         render();
     }
@@ -159,6 +160,7 @@ public class MainActivity extends Activity {
         if (Intent.ACTION_SEND.equals(intent.getAction())
                 || Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
             currentPage = "Send";
+            setIntent(new Intent());
         }
         render();
     }
