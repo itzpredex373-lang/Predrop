@@ -321,7 +321,7 @@ public class MainActivity extends Activity {
     }
 
     private void renderHome() {
-        heading("Share without limits.", "Send files directly between devices on your local network.");
+        heading("Share locally. Simply.", "Send files directly between devices on your local network.");
         LinearLayout summary = column();
         summary.addView(label("READY TO SEND", 11, MINT, true));
         gap(summary, 8);
