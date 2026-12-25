@@ -223,20 +223,23 @@ public final class TransferProtocol {
             sendDecision(session, false);
             throw new IOException("Receiver rejected or timed out the transfer request.");
         }
-        try {
-            requestStore.accept(request.requestId, System.currentTimeMillis());
-        } catch (IllegalStateException expired) {
-            sendDecision(session, false);
-            throw new IOException("The receiver approval expired.", expired);
-        }
-        sendDecision(session, true);
-
-        File temporary = SafeDestination.temporarySibling(finalFile, transferId);
-        if (temporary.exists()) throw new IOException("A temporary transfer file already exists.");
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        File temporary = SafeDestination.temporarySibling(finalFile, transferId);
+        if (temporary.exists() || !temporary.createNewFile()) {
+            safeReject(requestStore, request.requestId);
+            sendDecision(session, false);
+            throw new IOException("A temporary transfer file already exists or cannot be created.");
+        }
         long received = 0;
         boolean finalized = false;
         try {
+            try {
+                requestStore.accept(request.requestId, System.currentTimeMillis());
+            } catch (IllegalStateException expired) {
+                sendDecision(session, false);
+                throw new IOException("The receiver approval expired.", expired);
+            }
+            sendDecision(session, true);
             try (FileOutputStream output = new FileOutputStream(temporary, false)) {
                 while (true) {
                     control.checkpoint();
