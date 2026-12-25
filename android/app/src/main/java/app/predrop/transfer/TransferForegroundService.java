@@ -117,10 +117,20 @@ public final class TransferForegroundService extends Service {
         }
         if (intent != null && (ACTION_APPROVE.equals(intent.getAction()) || ACTION_REJECT.equals(intent.getAction()))) {
             String requestId = intent.getStringExtra(EXTRA_REQUEST_ID);
-            PendingApproval pending = pendingApprovals.get(requestId);
+            PendingApproval pending = requestId == null ? null : pendingApprovals.get(requestId);
             if (pending != null) {
                 if (ACTION_APPROVE.equals(intent.getAction())) pending.accept();
                 else pending.reject();
+            } else {
+                NotificationManager manager = getSystemService(NotificationManager.class);
+                if (manager != null && requestId != null) manager.cancel(requestNotificationId(requestId));
+                // A stale notification can outlive the process that owned its approval latch.
+                if (!listening && activeControls.isEmpty()) {
+                    stopForeground(true);
+                    foregroundStarted = false;
+                    stopSelf(startId);
+                    return START_NOT_STICKY;
+                }
             }
             return START_STICKY;
         }
