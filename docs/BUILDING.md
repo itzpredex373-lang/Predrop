@@ -21,10 +21,10 @@ The current Android project uses:
 - Android compile SDK 35
 - Android minimum SDK 23
 
-Once the release gate is approved, run the Android debug build from the android directory:
+Once the release gate is approved, run unit tests and lint first, then build the Android debug APK from the android directory:
 
 ```sh
-gradle assembleDebug
+gradle testDebugUnitTest lintDebug assembleDebug
 ```
 
 Expected output: android/app/build/outputs/apk/debug/app-debug.apk
