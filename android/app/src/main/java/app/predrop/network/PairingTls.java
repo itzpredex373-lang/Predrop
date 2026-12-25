@@ -44,41 +44,64 @@ public final class PairingTls {
         }
     }
 
-    /** Blocks for one pairing connection. Bind to a selected local interface, never wildcard. */
+    /** Accepts on every reachable private interface so NSD can resolve any active Wi-Fi/hotspot address. */
     public static AuthenticatedTlsSession acceptOne(
-            Context context, String localDeviceId, InetAddress localAddress, int port,
+            Context context, String localDeviceId, InetAddress ignoredAddress, int port,
             PairingTicket scannedPeerTicket, HandshakeReplayGuard replayGuard) throws Exception {
         validate(localDeviceId, port, scannedPeerTicket, replayGuard);
-        if (!LocalNetworkAddresses.isPrivateLocalAddress(localAddress)) {
-            throw new IllegalArgumentException("A reachable local interface address is required.");
-        }
+        java.util.List<InetAddress> addresses = LocalNetworkAddresses.getLocalAddresses();
+        if (addresses.isEmpty()) throw new IllegalStateException(
+                "Connect both devices to the same Wi-Fi or hotspot, then retry.");
         byte[] pin = scannedPeerTicket.copyCertificatePin();
         byte[] secret = scannedPeerTicket.copySecretForPairingProtocol();
+        java.util.List<SSLServerSocket> servers = new java.util.ArrayList<>();
+        SSLSocket accepted = null;
+        long deadline = android.os.SystemClock.elapsedRealtime() + 30_000L;
         try {
             LocalTlsIdentity identity = new LocalTlsIdentity(context);
             identity.ensureCreated();
             SSLContext tls = PinnedTls.createContext(identity.keyManagers(), pin);
-            try (SSLServerSocket server = (SSLServerSocket) tls.getServerSocketFactory().createServerSocket()) {
-                server.setReuseAddress(true);
-                server.bind(new InetSocketAddress(localAddress, port), 1);
-                server.setSoTimeout(30_000);
-                PinnedTls.configureServerSocket(server);
-                SSLSocket socket = (SSLSocket) server.accept();
+            for (InetAddress address : addresses) {
+                SSLServerSocket server = null;
                 try {
-                    socket.setSoTimeout(10_000);
-                    PinnedTls.configureServerSocket(socket);
-                    socket.startHandshake();
-                    if (scannedPeerTicket.isExpired(System.currentTimeMillis())) {
-                        throw new GeneralSecurityException("Pairing ticket expired during connection.");
-                    }
-                    return AuthenticatedTlsSession.asServer(socket, localDeviceId,
-                            scannedPeerTicket.deviceId, secret, replayGuard);
-                } catch (Exception e) {
-                    try { socket.close(); } catch (Exception ignored) { }
-                    throw e;
+                    server = (SSLServerSocket) tls.getServerSocketFactory().createServerSocket();
+                    server.setReuseAddress(true);
+                    server.bind(new InetSocketAddress(address, port), 1);
+                    server.setSoTimeout(350);
+                    PinnedTls.configureServerSocket(server);
+                    servers.add(server);
+                } catch (Exception bindFailure) {
+                    if (server != null) try { server.close(); } catch (Exception ignored) { }
                 }
             }
+            if (servers.isEmpty()) throw new java.io.IOException(
+                    "Predrop could not open a pairing listener on this Wi-Fi/hotspot.");
+            while (accepted == null && android.os.SystemClock.elapsedRealtime() < deadline) {
+                for (SSLServerSocket server : servers) {
+                    try {
+                        accepted = (SSLSocket) server.accept();
+                        break;
+                    } catch (java.net.SocketTimeoutException waiting) {
+                        // Check the next interface; the service may have resolved to another address.
+                    }
+                }
+            }
+            if (accepted == null) throw new java.net.SocketTimeoutException(
+                    "No device connected. Keep both devices on the same Wi-Fi/hotspot and retry.");
+            for (SSLServerSocket server : servers) try { server.close(); } catch (Exception ignored) { }
+            accepted.setSoTimeout(10_000);
+            PinnedTls.configureServerSocket(accepted);
+            accepted.startHandshake();
+            if (scannedPeerTicket.isExpired(System.currentTimeMillis())) {
+                throw new GeneralSecurityException("Pairing ticket expired during connection.");
+            }
+            return AuthenticatedTlsSession.asServer(accepted, localDeviceId,
+                    scannedPeerTicket.deviceId, secret, replayGuard);
+        } catch (Exception e) {
+            if (accepted != null) try { accepted.close(); } catch (Exception ignored) { }
+            throw e;
         } finally {
+            for (SSLServerSocket server : servers) try { server.close(); } catch (Exception ignored) { }
             Arrays.fill(secret, (byte) 0);
             Arrays.fill(pin, (byte) 0);
         }
