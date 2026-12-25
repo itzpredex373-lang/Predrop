@@ -36,8 +36,13 @@ public final class TransferProtocol {
         public final long bytes;
         public final String sha256;
         public final File savedFile;
+        public final Uri savedUri;
         private Result(String name, long bytes, String sha256, File file) {
-            this.fileName = name; this.bytes = bytes; this.sha256 = sha256; this.savedFile = file;
+            this(name, bytes, sha256, file, null);
+        }
+        private Result(String name, long bytes, String sha256, File file, Uri uri) {
+            this.fileName = name; this.bytes = bytes; this.sha256 = sha256;
+            this.savedFile = file; this.savedUri = uri;
         }
     }
 
@@ -242,6 +247,122 @@ public final class TransferProtocol {
         if (!"trust-revoked".equals(acknowledgement.optString("type"))
                 || !session.getPeerDeviceId().equals(acknowledgement.optString("targetDeviceId"))) {
             throw new SecurityException("Remote device did not confirm trust revocation.");
+        }
+    }
+
+    /** Receive into a user-selected SAF folder and finalize only after SHA-256 verification. */
+    public static Result receiveOneToTree(Context context, AuthenticatedTlsSession session,
+                                          Uri treeUri, TrustedDeviceStore trustedStore,
+                                          IncomingTransferRequests requestStore, ApprovalHandler approval,
+                                          long remainingQuota, TransferControl control) throws Exception {
+        if (context == null || session == null || treeUri == null || requestStore == null
+                || approval == null || control == null) {
+            throw new IllegalArgumentException("Missing SAF receive parameters.");
+        }
+        androidx.documentfile.provider.DocumentFile root =
+                androidx.documentfile.provider.DocumentFile.fromTreeUri(context, treeUri);
+        if (root == null || !root.isDirectory() || !root.canWrite()) {
+            throw new IOException("The selected receive folder is unavailable or read-only.");
+        }
+        JSONObject offer = receiveControl(session);
+        if ("revoke-trust".equals(offer.optString("type"))) {
+            if (!session.getLocalDeviceId().equals(offer.optString("targetDeviceId"))) {
+                throw new SecurityException("Trust revocation target does not match this installation.");
+            }
+            if (trustedStore != null && trustedStore.isTrusted(session.getPeerDeviceId())) {
+                trustedStore.removeTrustedDevice(session.getPeerDeviceId());
+            }
+            JSONObject acknowledgement = new JSONObject();
+            acknowledgement.put("type", "trust-revoked");
+            acknowledgement.put("targetDeviceId", session.getLocalDeviceId());
+            sendControl(session, acknowledgement);
+            throw new RemoteRevocationException();
+        }
+        if (!"offer".equals(offer.optString("type"))) throw new IOException("Invalid transfer offer.");
+        String name = validateName(offer.optString("name"));
+        long size = offer.optLong("size", -1);
+        String transferId = offer.optString("transferId");
+        if (size < 0 || size > remainingQuota
+                || !transferId.matches("[A-Za-z0-9-]{1,64}")) {
+            sendDecision(session, false);
+            throw new IOException("File exceeds the available receive quota or has invalid metadata.");
+        }
+        if (root.findFile(name) != null) {
+            sendDecision(session, false);
+            throw new IOException("A file with this name already exists in the selected folder.");
+        }
+
+        String peerDisplayName = session.getPeerDeviceId();
+        if (trustedStore != null) {
+            for (TrustedDeviceStore.TrustedDevice device : trustedStore.listTrustedDevices()) {
+                if (device.deviceId.equals(session.getPeerDeviceId())) {
+                    peerDisplayName = device.displayName;
+                    break;
+                }
+            }
+        }
+        IncomingTransferRequests.Request request = requestStore.create(
+                session.getPeerDeviceId(), peerDisplayName, name, size, System.currentTimeMillis());
+        IncomingRequestPolicy.Decision policy = IncomingRequestPolicy.evaluate(
+                trustedStore, session.getPeerDeviceId(), true, size, remainingQuota,
+                root.canWrite(), true, true);
+        boolean accepted = policy == IncomingRequestPolicy.Decision.AUTO_ACCEPT_ELIGIBLE
+                || (policy == IncomingRequestPolicy.Decision.REQUIRE_USER_APPROVAL && approval.approve(request));
+        if (!accepted) {
+            requestStore.reject(request.requestId, System.currentTimeMillis());
+            sendDecision(session, false);
+            throw new IOException("Receiver rejected the transfer.");
+        }
+        requestStore.accept(request.requestId, System.currentTimeMillis());
+        sendDecision(session, true);
+
+        String tempName = "predrop-" + transferId + ".part";
+        if (root.findFile(tempName) != null) throw new IOException("A temporary transfer already exists.");
+        androidx.documentfile.provider.DocumentFile temp =
+                root.createFile("application/octet-stream", tempName);
+        if (temp == null || !tempName.equals(temp.getName())) {
+            if (temp != null) temp.delete();
+            throw new IOException("Could not create a temporary file in the selected folder.");
+        }
+        boolean finalized = false;
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            long received = 0;
+            try (java.io.OutputStream output = context.getContentResolver()
+                    .openOutputStream(temp.getUri(), "w")) {
+                if (output == null) throw new IOException("Could not open the temporary receive file.");
+                while (true) {
+                    control.checkpoint();
+                    byte[] chunk = session.receiveChunk();
+                    if (chunk == null) throw new IOException("Connection ended before file completed.");
+                    if (chunk.length == 0) break;
+                    if (received > size - chunk.length) throw new IOException("Received more bytes than offered.");
+                    output.write(chunk);
+                    digest.update(chunk);
+                    received += chunk.length;
+                }
+                output.flush();
+            }
+            String actualHash = TransferStreams.toHex(digest.digest());
+            JSONObject finish = receiveControl(session);
+            if (!"finish".equals(finish.optString("type"))
+                    || finish.optLong("size", -1) != size || received != size
+                    || !actualHash.equalsIgnoreCase(finish.optString("sha256"))) {
+                throw new IOException("File size or SHA-256 verification failed.");
+            }
+            if (root.findFile(name) != null) throw new IOException("Destination file already exists.");
+            if (!temp.renameTo(name)) throw new IOException("The selected provider could not finalize the received file.");
+            androidx.documentfile.provider.DocumentFile saved = root.findFile(name);
+            if (saved == null || !saved.isFile()) throw new IOException("Finalized file could not be verified.");
+            finalized = true;
+            JSONObject complete = new JSONObject();
+            complete.put("type", "complete");
+            complete.put("size", received);
+            complete.put("sha256", actualHash);
+            sendControl(session, complete);
+            return new Result(name, received, actualHash, null, saved.getUri());
+        } finally {
+            if (!finalized && temp.exists()) temp.delete();
         }
     }
 
