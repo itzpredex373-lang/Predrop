@@ -85,7 +85,7 @@ Implemented Android source modules include encrypted trusted-device storage, ins
 Important remaining gaps:
 - Source has not yet been built or run on a real Android device. Unit tests have been added but have not been executed.
 - Remote revocation is implemented as an authenticated best-effort request; offline peers cannot be remotely updated until they reconnect.
-- Transfer retry/resume after connection loss and cleanup for abandoned partial/imported files remain pending.
+- Transfer retry/resume after connection loss remains pending. Stale Predrop partial files and old unqueued private share imports are cleaned on service startup.
 - Live progress, speed/ETA, persistent transfer history, user-selected SAF receive folders, and bounded per-peer request limits have source implementations but have not been runtime-tested.
 - The current implementation has not undergone a dependency audit, static analysis, interoperability testing, or independent security review.
 
