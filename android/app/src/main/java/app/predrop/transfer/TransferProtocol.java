@@ -342,7 +342,7 @@ public final class TransferProtocol {
             throw new IOException("The selected receive folder is unavailable or read-only.");
         }
         if (rateLimiter != null && !rateLimiter.allow(
-                session.getPeerDeviceId(), System.currentTimeMillis())) {
+                session.getPeerDeviceId(), System.nanoTime() / 1_000_000L)) {
             sendDecision(session, false);
             throw new IOException("This device has sent too many transfer requests. Try again later.");
         }
