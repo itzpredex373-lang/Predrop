@@ -159,8 +159,12 @@ public final class PairingActivity extends Activity {
     private void createInitialTicket() {
         try {
             byte[] pin = new LocalTlsIdentity(this).certificatePin();
-            localTicket = PairingTicket.create(localId, new DeviceProfileStore(this).getDisplayName(),
-                    System.currentTimeMillis(), pin);
+            try {
+                localTicket = PairingTicket.create(localId, new DeviceProfileStore(this).getDisplayName(),
+                        System.currentTimeMillis(), pin);
+            } finally {
+                java.util.Arrays.fill(pin, (byte) 0);
+            }
             showTicket(localTicket, "Let the other device scan this QR. It will display a reciprocal QR for you to scan.");
             serverRole = false;
             createButton.setEnabled(false);
@@ -180,18 +184,28 @@ public final class PairingActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != SCAN_QR || resultCode != RESULT_OK || data == null) return;
         String value = data.getStringExtra(QrScanActivity.EXTRA_QR_VALUE);
+        PairingTicket scanned = null;
         try {
-            PairingTicket scanned = PairingTicket.decode(value, System.currentTimeMillis());
-            if (!new PairingTicketReplayStore(this).consume(
-                    scanned.copyNonce(), System.currentTimeMillis())) {
-                scanned.destroy();
-                throw new SecurityException("This pairing QR has already been used on this device.");
+            scanned = PairingTicket.decode(value, System.currentTimeMillis());
+            byte[] nonce = scanned.copyNonce();
+            boolean fresh;
+            try {
+                fresh = new PairingTicketReplayStore(this).consume(
+                        nonce, System.currentTimeMillis());
+            } finally {
+                java.util.Arrays.fill(nonce, (byte) 0);
             }
+            if (!fresh) throw new SecurityException("This pairing QR has already been used on this device.");
             if (localId.equals(scanned.deviceId)) throw new SecurityException("This is your own device QR.");
             if (localTicket == null) {
                 byte[] localPin = new LocalTlsIdentity(this).certificatePin();
-                localTicket = PairingTicket.createReciprocal(localId, new DeviceProfileStore(this).getDisplayName(),
-                        System.currentTimeMillis(), scanned, localPin);
+                try {
+                    localTicket = PairingTicket.createReciprocal(localId,
+                            new DeviceProfileStore(this).getDisplayName(),
+                            System.currentTimeMillis(), scanned, localPin);
+                } finally {
+                    java.util.Arrays.fill(localPin, (byte) 0);
+                }
                 peerTicket = scanned;
                 serverRole = true;
                 showTicket(localTicket, "Pairing with " + scanned.displayName + " (" + scanned.deviceId
@@ -211,6 +225,7 @@ public final class PairingActivity extends Activity {
                 createButton.setEnabled(false);
             }
         } catch (Exception e) {
+            if (scanned != null && scanned != peerTicket) scanned.destroy();
             showError("Pairing QR rejected: " + e.getMessage());
         }
     }
