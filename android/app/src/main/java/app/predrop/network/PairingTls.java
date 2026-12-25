@@ -5,6 +5,7 @@ import android.content.Context;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.security.GeneralSecurityException;
+import java.util.Arrays;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
@@ -21,21 +22,25 @@ public final class PairingTls {
             Context context, String localDeviceId, String host, int port,
             PairingTicket scannedPeerTicket, HandshakeReplayGuard replayGuard) throws Exception {
         validate(localDeviceId, port, scannedPeerTicket, replayGuard);
-        LocalTlsIdentity identity = new LocalTlsIdentity(context);
-        identity.ensureCreated();
-        SSLContext tls = PinnedTls.createContext(
-                identity.keyManagers(), scannedPeerTicket.copyCertificatePin());
-        SSLSocket socket = PinnedTls.connect(tls, host, port);
+        byte[] pin = scannedPeerTicket.copyCertificatePin();
+        byte[] secret = scannedPeerTicket.copySecretForPairingProtocol();
+        SSLSocket socket = null;
         try {
+            LocalTlsIdentity identity = new LocalTlsIdentity(context);
+            identity.ensureCreated();
+            SSLContext tls = PinnedTls.createContext(identity.keyManagers(), pin);
+            socket = PinnedTls.connect(tls, host, port);
             if (scannedPeerTicket.isExpired(System.currentTimeMillis())) {
-                throw new java.security.GeneralSecurityException("Pairing ticket expired during connection.");
+                throw new GeneralSecurityException("Pairing ticket expired during connection.");
             }
             return AuthenticatedTlsSession.asClient(socket, localDeviceId,
-                    scannedPeerTicket.deviceId,
-                    scannedPeerTicket.copySecretForPairingProtocol(), replayGuard);
+                    scannedPeerTicket.deviceId, secret, replayGuard);
         } catch (Exception e) {
-            try { socket.close(); } catch (Exception ignored) { }
+            if (socket != null) try { socket.close(); } catch (Exception ignored) { }
             throw e;
+        } finally {
+            Arrays.fill(secret, (byte) 0);
+            Arrays.fill(pin, (byte) 0);
         }
     }
 
@@ -47,30 +52,35 @@ public final class PairingTls {
         if (!LocalNetworkAddresses.isPrivateLocalAddress(localAddress)) {
             throw new IllegalArgumentException("A reachable local interface address is required.");
         }
-        LocalTlsIdentity identity = new LocalTlsIdentity(context);
-        identity.ensureCreated();
-        SSLContext tls = PinnedTls.createContext(
-                identity.keyManagers(), scannedPeerTicket.copyCertificatePin());
-        try (SSLServerSocket server = (SSLServerSocket) tls.getServerSocketFactory().createServerSocket()) {
-            server.setReuseAddress(true);
-            server.bind(new InetSocketAddress(localAddress, port), 1);
-            server.setSoTimeout(30_000);
-            PinnedTls.configureServerSocket(server);
-            SSLSocket socket = (SSLSocket) server.accept();
-            try {
-                socket.setSoTimeout(10_000);
-                PinnedTls.configureServerSocket(socket);
-                socket.startHandshake();
-                if (scannedPeerTicket.isExpired(System.currentTimeMillis())) {
-                    throw new java.security.GeneralSecurityException("Pairing ticket expired during connection.");
+        byte[] pin = scannedPeerTicket.copyCertificatePin();
+        byte[] secret = scannedPeerTicket.copySecretForPairingProtocol();
+        try {
+            LocalTlsIdentity identity = new LocalTlsIdentity(context);
+            identity.ensureCreated();
+            SSLContext tls = PinnedTls.createContext(identity.keyManagers(), pin);
+            try (SSLServerSocket server = (SSLServerSocket) tls.getServerSocketFactory().createServerSocket()) {
+                server.setReuseAddress(true);
+                server.bind(new InetSocketAddress(localAddress, port), 1);
+                server.setSoTimeout(30_000);
+                PinnedTls.configureServerSocket(server);
+                SSLSocket socket = (SSLSocket) server.accept();
+                try {
+                    socket.setSoTimeout(10_000);
+                    PinnedTls.configureServerSocket(socket);
+                    socket.startHandshake();
+                    if (scannedPeerTicket.isExpired(System.currentTimeMillis())) {
+                        throw new GeneralSecurityException("Pairing ticket expired during connection.");
+                    }
+                    return AuthenticatedTlsSession.asServer(socket, localDeviceId,
+                            scannedPeerTicket.deviceId, secret, replayGuard);
+                } catch (Exception e) {
+                    try { socket.close(); } catch (Exception ignored) { }
+                    throw e;
                 }
-                return AuthenticatedTlsSession.asServer(socket, localDeviceId,
-                        scannedPeerTicket.deviceId,
-                        scannedPeerTicket.copySecretForPairingProtocol(), replayGuard);
-            } catch (Exception e) {
-                try { socket.close(); } catch (Exception ignored) { }
-                throw e;
             }
+        } finally {
+            Arrays.fill(secret, (byte) 0);
+            Arrays.fill(pin, (byte) 0);
         }
     }
 
