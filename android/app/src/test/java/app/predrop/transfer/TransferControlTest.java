@@ -24,4 +24,20 @@ public class TransferControlTest {
         assertFalse(control.isPaused());
         control.checkpoint();
     }
+
+    @Test public void cancelActionRunsOnceWhenRegisteredBeforeCancel() {
+        TransferControl control = new TransferControl();
+        final int[] calls = {0};
+        control.setCancelAction(() -> calls[0]++);
+        control.cancel();
+        assertEquals(1, calls[0]);
+    }
+
+    @Test public void cancelActionRunsImmediatelyWhenRegisteredAfterCancel() {
+        TransferControl control = new TransferControl();
+        control.cancel();
+        final int[] calls = {0};
+        control.setCancelAction(() -> calls[0]++);
+        assertEquals(1, calls[0]);
+    }
 }
