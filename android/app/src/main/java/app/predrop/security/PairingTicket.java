@@ -27,25 +27,30 @@ public final class PairingTicket {
     public final long expiresAt;
     private final byte[] secret;
     private final byte[] ticketNonce;
+    private final byte[] certificatePin;
 
     private PairingTicket(String deviceId, String displayName, long expiresAt,
-                          byte[] secret, byte[] ticketNonce) {
+                          byte[] secret, byte[] ticketNonce, byte[] certificatePin) {
         this.deviceId = deviceId;
         this.displayName = displayName;
         this.expiresAt = expiresAt;
         this.secret = secret.clone();
         this.ticketNonce = ticketNonce.clone();
+        this.certificatePin = certificatePin.clone();
     }
 
-    public static PairingTicket create(String deviceId, String displayName, long now)
-            throws JSONException {
+    public static PairingTicket create(String deviceId, String displayName, long now,
+                                        byte[] certificatePin) throws JSONException {
         validateIdentity(deviceId, displayName);
+        if (certificatePin == null || certificatePin.length != 32) {
+            throw new IllegalArgumentException("A TLS certificate pin is required for secure pairing.");
+        }
         byte[] secret = new byte[SECRET_BYTES];
         byte[] nonce = new byte[SECRET_BYTES];
         RANDOM.nextBytes(secret);
         RANDOM.nextBytes(nonce);
         return new PairingTicket(deviceId, cleanName(displayName),
-                now + MAX_LIFETIME_MS, secret, nonce);
+                now + MAX_LIFETIME_MS, secret, nonce, certificatePin);
     }
 
     public String encode() throws JSONException {
@@ -56,6 +61,7 @@ public final class PairingTicket {
         json.put("exp", expiresAt);
         json.put("secret", Base64.encodeToString(secret, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING));
         json.put("nonce", Base64.encodeToString(ticketNonce, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING));
+        json.put("certPin", Base64.encodeToString(certificatePin, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING));
         return "PREDROP1:" + Base64.encodeToString(
                 json.toString().getBytes(StandardCharsets.UTF_8),
                 Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
@@ -78,20 +84,22 @@ public final class PairingTicket {
         }
         byte[] secret = Base64.decode(json.getString("secret"), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
         byte[] nonce = Base64.decode(json.getString("nonce"), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-        if (secret.length != SECRET_BYTES || nonce.length != SECRET_BYTES) {
+        byte[] certPin = Base64.decode(json.getString("certPin"), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+        if (secret.length != SECRET_BYTES || nonce.length != SECRET_BYTES || certPin.length != 32) {
             throw new IllegalArgumentException("Pairing code data is invalid.");
         }
-        return new PairingTicket(id, cleanName(name), expiry, secret, nonce);
+        return new PairingTicket(id, cleanName(name), expiry, secret, nonce, certPin);
     }
 
     public boolean isExpired(long now) { return now >= expiresAt; }
     public byte[] copySecretForPairingProtocol() { return secret.clone(); }
     public byte[] copyNonce() { return ticketNonce.clone(); }
+    public byte[] copyCertificatePin() { return certificatePin.clone(); }
 
     /** Short human-comparable code; never use it as the authentication secret. */
     public String confirmationCode() throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256")
-                .digest(concat(secret, ticketNonce, deviceId.getBytes(StandardCharsets.UTF_8)));
+                .digest(concat(secret, ticketNonce, certificatePin, deviceId.getBytes(StandardCharsets.UTF_8)));
         long value = (((long) digest[0] & 0xff) << 24)
                 | (((long) digest[1] & 0xff) << 16)
                 | (((long) digest[2] & 0xff) << 8)
