@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     private ScrollView mainScroll;
     private TransferForegroundService transferService;
     private boolean serviceBound;
+    private String selectedPeerId;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -600,10 +601,50 @@ public class MainActivity extends Activity {
             }));
             content.addView(row, params(-2));
         }
-        gap(content, 16);
-        content.addView(label("Choose a discovered trusted device to send. The receiver must approve unless Auto Accept is enabled for that trusted device.", 12, MUTED, false));
+        gap(content, 18);
+        content.addView(label("1  CHOOSE A CONNECTED DEVICE", 11, MINT, true));
+        gap(content, 7);
+        content.addView(label("Connected means ready. Your files will NOT send until you press the Send button below.", 12, MUTED, false));
         gap(content, 10);
+        DeviceDiscovery.Peer selectedPeer = null;
+        int onlineTrusted = 0;
+        for (DeviceDiscovery.Peer peer : discoveredPeers) {
+            if (!trustedStore.isTrusted(peer.deviceId)) continue;
+            onlineTrusted++;
+            boolean selected = peer.deviceId.equals(selectedPeerId);
+            LinearLayout peerRow = column();
+            peerRow.addView(label((selected ? "✓  " : "") + "@" + peer.name, 14,
+                    selected ? MINT : WHITE, true));
+            peerRow.addView(label(selected ? "Selected • ready to send" : "Connected • ready",
+                    11, selected ? MINT : MUTED, false));
+            content.addView(action(selected ? "Selected" : "Choose this device", selected,
+                    () -> { selectedPeerId = peer.deviceId; render(); }), params(-2));
+            if (selected) selectedPeer = peer;
+            gap(content, 6);
+        }
+        if (onlineTrusted == 0) {
+            content.addView(label("No trusted device connected. Open Devices and connect/pair a device first.", 13, MUTED, false));
+            gap(content, 8);
+        }
         content.addView(action("Find devices", false, () -> navigate("Devices")), params(-2));
+        gap(content, 18);
+        content.addView(label("2  SEND FILES", 11, MINT, true));
+        gap(content, 8);
+        final DeviceDiscovery.Peer targetPeer = selectedPeer;
+        Button sendButton = action("Send", true, () -> {
+            if (targetPeer == null) {
+                showMessage("Choose a connected trusted device first.");
+                return;
+            }
+            sendQueuedFiles(targetPeer);
+            navigate("Transfers");
+        });
+        sendButton.setEnabled(targetPeer != null && !queuedUris.isEmpty()
+                && serviceBound && transferService != null);
+        sendButton.setAlpha(sendButton.isEnabled() ? 1f : 0.45f);
+        content.addView(sendButton, params(-2));
+        gap(content, 7);
+        content.addView(label("The receiver may need to approve the incoming transfer. Track progress in Transfers.", 11, MUTED, false));
     }
 
     private void renderTransfers() {
@@ -745,10 +786,12 @@ public class MainActivity extends Activity {
                     if (candidate.deviceId.equals(device.deviceId)) { onlinePeer = candidate; break; }
                 }
                 final DeviceDiscovery.Peer selectedPeer = onlinePeer;
-                item.addView(action(selectedPeer == null ? "Find this device nearby" : "Send queued files",
+                item.addView(action(selectedPeer == null ? "Find this device nearby" : "Select for sending",
                         selectedPeer != null, () -> {
-                            if (selectedPeer != null) sendQueuedFiles(selectedPeer);
-                            else startDiscovery();
+                            if (selectedPeer != null) {
+                                selectedPeerId = selectedPeer.deviceId;
+                                navigate("Send");
+                            } else startDiscovery();
                         }));
                 item.addView(action("Remove trust", false,
                         () -> confirmRemoveTrust(device.deviceId)));
@@ -773,7 +816,10 @@ public class MainActivity extends Activity {
             item.addView(label(trusted ? "Trusted device" : "Not paired",
                     11, trusted ? MINT : MUTED, false));
             if (trusted) {
-                item.addView(action("Send queued files", false, () -> sendQueuedFiles(peer)));
+                item.addView(action("Select for sending", false, () -> {
+                    selectedPeerId = peer.deviceId;
+                    navigate("Send");
+                }));
             } else {
                 item.addView(action("Pair this device", false,
                         () -> startActivity(new Intent(this, PairingActivity.class))));
